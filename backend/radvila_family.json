@@ -1,0 +1,1864 @@
+{
+  "nodes": [
+    {
+      "id": "P1",
+      "name": "Mikalojus Radvila Juodasis",
+      "birth": 1515,
+      "death": 1565
+    },
+    {
+      "id": "P2",
+      "name": "Elžbieta Šidlavietė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P3",
+      "name": "Mikalojus Kristupas Radvila Našlaitėlis",
+      "birth": 1549,
+      "death": 1616
+    },
+    {
+      "id": "P4",
+      "name": "Halaška Eufemija Vyšniovecka",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P5",
+      "name": "Albertas Vladislovas Radvila",
+      "birth": 1589,
+      "death": 1636
+    },
+    {
+      "id": "P6",
+      "name": "Aleksandras Liudvikas Radvila",
+      "birth": 1594,
+      "death": 1654
+    },
+    {
+      "id": "P7",
+      "name": "Jonas Jurgis Radvila",
+      "birth": 1588,
+      "death": 1625
+    },
+    {
+      "id": "P8",
+      "name": "Žygimantas Karolis Radvila",
+      "birth": 1591,
+      "death": 1642
+    },
+    {
+      "id": "P9",
+      "name": "Teklė Ona Valavičiūtė",
+      "birth": 1608,
+      "death": 1638
+    },
+    {
+      "id": "P10",
+      "name": "Kotryna Eugenija Tiškevičiūtė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P11",
+      "name": "Lukrecija Marija Stroci",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P12",
+      "name": "Ona Eufemija Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P13",
+      "name": "Mykolas Kazimieras Radvila",
+      "birth": 1635,
+      "death": 1680
+    },
+    {
+      "id": "P14",
+      "name": "Kotryna Sobieskytė",
+      "birth": 1634,
+      "death": 1694
+    },
+    {
+      "id": "P15",
+      "name": "Jurgis Juozapas Radvila",
+      "birth": 1668,
+      "death": 1689
+    },
+    {
+      "id": "P16",
+      "name": "Karolis Stanislovas Radvila",
+      "birth": 1669,
+      "death": 1719
+    },
+    {
+      "id": "P17",
+      "name": "Ona Kotryna Sanguškaitė",
+      "birth": 1676,
+      "death": 1746
+    },
+    {
+      "id": "P18",
+      "name": "Mykolas Kristupas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P19",
+      "name": "Mykolas Kazimieras Radvila Žuvelė",
+      "birth": 1702,
+      "death": 1762
+    },
+    {
+      "id": "P20",
+      "name": "Jeronimas Florijonas Radvila",
+      "birth": 1715,
+      "death": 1760
+    },
+    {
+      "id": "P21",
+      "name": "Kotryna Barbora Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P22",
+      "name": "Konstancija Pranciška Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P23",
+      "name": "Teklė Rožė Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P24",
+      "name": "Karolina Teresė Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P25",
+      "name": "Uršulė Pranciška Vyšniovecka",
+      "birth": 1705,
+      "death": 1753
+    },
+    {
+      "id": "P26",
+      "name": "Ona Liudvika Mycielska",
+      "birth": 1729,
+      "death": 1771
+    },
+    {
+      "id": "P27",
+      "name": "Jonušas Tadas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P28",
+      "name": "Teofilė Konstancija Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P29",
+      "name": "Kotryna Karolina Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P30",
+      "name": "Karolis Stanislovas Radvila II",
+      "birth": 1734,
+      "death": 1790
+    },
+    {
+      "id": "P31",
+      "name": "Marija Karolina Liubomirska",
+      "birth": 1730,
+      "death": 1795
+    },
+    {
+      "id": "P32",
+      "name": "Teresė Karolina Ževuskaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P33",
+      "name": "Motiejus Radvila",
+      "birth": "1749/1750",
+      "death": 1800
+    },
+    {
+      "id": "P34",
+      "name": "Leonas Mykolas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P35",
+      "name": "Veronika Joana Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P36",
+      "name": "Józefina Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P37",
+      "name": "Marija Viktorija Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P38",
+      "name": "Konstancja Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P39",
+      "name": "Jeronimas Vincentas Radvila",
+      "birth": 1759,
+      "death": 1786
+    },
+    {
+      "id": "P40",
+      "name": "Sofija Darata Frederika von Thurn und Taxis",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P41",
+      "name": "Dominykas Jeronimas Radvila",
+      "birth": 1786,
+      "death": 1813
+    },
+    {
+      "id": "P42",
+      "name": "Teresė Mnišek",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P43",
+      "name": "Teofilė Moravska",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P44",
+      "name": "Aleksandras Dominykas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P45",
+      "name": "Stefanija Radvilaitė",
+      "birth": 1809,
+      "death": 1832
+    },
+    {
+      "id": "P46",
+      "name": "Teresė Sapiegaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P47",
+      "name": "Magdalena Čapska",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P48",
+      "name": "Anelė Miačinska",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P49",
+      "name": "Motiejus Konstantinas Radvila",
+      "birth": 1793,
+      "death": 1869
+    },
+    {
+      "id": "P50",
+      "name": "Konstantinas Vincentas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P51",
+      "name": "Motiejus Juozapas Radvila",
+      "birth": 1842,
+      "death": 1907
+    },
+    {
+      "id": "P52",
+      "name": "Leonas Konstantinas Radvila",
+      "birth": 1880,
+      "death": 1927
+    },
+    {
+      "id": "P53",
+      "name": "Konstantinas Radvila",
+      "birth": 1873,
+      "death": "1944/1945"
+    },
+    {
+      "id": "P54",
+      "name": "Pranciškus Pijus Radvila",
+      "birth": 1878,
+      "death": 1944
+    },
+    {
+      "id": "P55",
+      "name": "Motiejus Mikalojus Radvila",
+      "birth": 1873,
+      "death": 1920
+    },
+    {
+      "id": "P56",
+      "name": "Rožė Potockytė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P57",
+      "name": "Kristupas Mikalojus Radvila",
+      "birth": 1898,
+      "death": 1986
+    },
+    {
+      "id": "P58",
+      "name": "Marija Popiel",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P59",
+      "name": "Stanislovas Radvila",
+      "birth": 1930,
+      "death": null
+    },
+    {
+      "id": "P60",
+      "name": "Ona Radvilaitė",
+      "birth": 1939,
+      "death": 2009
+    },
+    {
+      "id": "P61",
+      "name": "Sofija Skórzyńska",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P62",
+      "name": "Barbora Reyowa",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P63",
+      "name": "Marija Dunin-Wąsowiczowa",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P64",
+      "name": "Konstantinas Mikalojus Radvila",
+      "birth": 1902,
+      "death": 1944
+    },
+    {
+      "id": "P65",
+      "name": "Cecilija Marija Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P66",
+      "name": "Dominykas Mikalojus Radvila",
+      "birth": 1643,
+      "death": 1697
+    },
+    {
+      "id": "P67",
+      "name": "Ona Marijona Palubinskaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P68",
+      "name": "Ona Kristina Liubomirskaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P69",
+      "name": "Lukrecija Kotryna Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P70",
+      "name": "Cecilija Teresė Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P71",
+      "name": "Sofija Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P72",
+      "name": "Jonas Mikalojus Radvila",
+      "birth": 1681,
+      "death": 1729
+    },
+    {
+      "id": "P73",
+      "name": "Darata Henrika Pšebendovskaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P74",
+      "name": "Martynas Mikalojus Radvila",
+      "birth": 1705,
+      "death": 1782
+    },
+    {
+      "id": "P75",
+      "name": "Juozapas Mikalojus Radvila",
+      "birth": 1736,
+      "death": 1813
+    },
+    {
+      "id": "P76",
+      "name": "Mykolas Jeronimas Radvila",
+      "birth": 1744,
+      "death": 1831
+    },
+    {
+      "id": "P77",
+      "name": "Antanas Mikalojus Radvila",
+      "birth": 1741,
+      "death": 1778
+    },
+    {
+      "id": "P78",
+      "name": "Helena Przeździecka",
+      "birth": 1753,
+      "death": 1821
+    },
+    {
+      "id": "P79",
+      "name": "Liudvikas Mikalojus Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P80",
+      "name": "Leonas Jeronimas Radvila",
+      "birth": 1808,
+      "death": 1885
+    },
+    {
+      "id": "P81",
+      "name": "Antanas Henrikas Radvila",
+      "birth": 1775,
+      "death": 1833
+    },
+    {
+      "id": "P82",
+      "name": "Frederika Darata Liudvika Hohenzollern",
+      "birth": 1770,
+      "death": 1836
+    },
+    {
+      "id": "P83",
+      "name": "Vilhelmas Povilas Radvila",
+      "birth": 1797,
+      "death": 1870
+    },
+    {
+      "id": "P84",
+      "name": "Antanas Vilhelmas Radvila",
+      "birth": 1833,
+      "death": 1904
+    },
+    {
+      "id": "P85",
+      "name": "Marija Darata Radvilienė",
+      "birth": 1840,
+      "death": 1915
+    },
+    {
+      "id": "P86",
+      "name": "Stanislovas Vilhelmas Radvila",
+      "birth": 1880,
+      "death": 1920
+    },
+    {
+      "id": "P87",
+      "name": "Jurgis Frydrichas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P88",
+      "name": "Boguslavas Frederikas Radvila",
+      "birth": 1809,
+      "death": 1873
+    },
+    {
+      "id": "P89",
+      "name": "Marija Rožė Branickaitė",
+      "birth": 1863,
+      "death": 1941
+    },
+    {
+      "id": "P90",
+      "name": "Albertas Antanas Vilhelmas Radvila",
+      "birth": 1885,
+      "death": 1935
+    },
+    {
+      "id": "P91",
+      "name": "Dorota Parker Deacon",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P92",
+      "name": "Elżbieta Marija Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P93",
+      "name": "Karolis Mikalojus Radvila",
+      "birth": 1886,
+      "death": 1968
+    },
+    {
+      "id": "P94",
+      "name": "Izabelė Rožė Radvilaitė",
+      "birth": 1915,
+      "death": 1996
+    },
+    {
+      "id": "P95",
+      "name": "Izabelė Rožė Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P96",
+      "name": "Ferdinandas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P97",
+      "name": "Ferdinandas Frydrichas Radvila",
+      "birth": 1834,
+      "death": 1926
+    },
+    {
+      "id": "P98",
+      "name": "Pelagija Sapiegaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P99",
+      "name": "Jonušas Pranciškus Radvila",
+      "birth": 1880,
+      "death": 1967
+    },
+    {
+      "id": "P100",
+      "name": "Ona Jadvyga Marija Liubomirska",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P101",
+      "name": "Edmundas Ferdinandas Radvila",
+      "birth": 1906,
+      "death": 1971
+    },
+    {
+      "id": "P102",
+      "name": "Kristina Marija Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P103",
+      "name": "Liudvikas Ferdinandas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P104",
+      "name": "Stanislovas Albertas Radvila",
+      "birth": 1914,
+      "death": 1976
+    },
+    {
+      "id": "P105",
+      "name": "Rose Monleon",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P106",
+      "name": "Grace Kolin",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P107",
+      "name": "Lee Radziwill",
+      "birth": 1933,
+      "death": 2019
+    },
+    {
+      "id": "P108",
+      "name": "Jonas Radvila",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P109",
+      "name": "Anthony Radziwill",
+      "birth": 1959,
+      "death": 1999
+    },
+    {
+      "id": "P110",
+      "name": "Tina Radziwill",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P111",
+      "name": "Mykolas Radvila Rudasis",
+      "birth": 1870,
+      "death": 1954
+    },
+    {
+      "id": "P112",
+      "name": "Elzė Radvilaitė",
+      "birth": 1803,
+      "death": 1834
+    },
+    {
+      "id": "P113",
+      "name": "Vanda Radvilaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P114",
+      "name": "Mykolas Gedeonas Jeronimas Radvila",
+      "birth": 1778,
+      "death": 1850
+    },
+    {
+      "id": "P115",
+      "name": "Aleksandra Stecka",
+      "birth": 1796,
+      "death": 1864
+    },
+    {
+      "id": "P116",
+      "name": "Karolis Andrius Radvila",
+      "birth": 1821,
+      "death": 1886
+    },
+    {
+      "id": "P117",
+      "name": "Jadvyga Sobańska",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P118",
+      "name": "Petras Mykolas Radvila",
+      "birth": 1853,
+      "death": 1903
+    },
+    {
+      "id": "P119",
+      "name": "Marija Ieva Radvilienė",
+      "birth": 1860,
+      "death": 1930
+    },
+    {
+      "id": "P120",
+      "name": "Mikalojus Faustinas Radvila",
+      "birth": 1688,
+      "death": 1746
+    },
+    {
+      "id": "P121",
+      "name": "Barbora Pranciška Zavišaitė–Kęsgailaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P122",
+      "name": "Albertas Radvila III",
+      "birth": 1717,
+      "death": 1790
+    },
+    {
+      "id": "P123",
+      "name": "Udalrykas Kristupas Radvila",
+      "birth": 1712,
+      "death": 1770
+    },
+    {
+      "id": "P124",
+      "name": "Jurgis Radvila V",
+      "birth": 1721,
+      "death": 1754
+    },
+    {
+      "id": "P125",
+      "name": "Stanislovas Radvila V",
+      "birth": 1722,
+      "death": 1787
+    },
+    {
+      "id": "P126",
+      "name": "Mikalojus Radvila XII",
+      "birth": 1751,
+      "death": 1810
+    },
+    {
+      "id": "P127",
+      "name": "Sofija Rei",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P128",
+      "name": "Eleonora Kamienska",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P129",
+      "name": "Mateušas Radvila",
+      "birth": 1768,
+      "death": 1818
+    },
+    {
+      "id": "P130",
+      "name": "Salomėja Ona Sapiegaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P131",
+      "name": "Jurgis Radvila",
+      "birth": 1556,
+      "death": 1600
+    },
+    {
+      "id": "P132",
+      "name": "Albertas Radvila",
+      "birth": 1558,
+      "death": 1592
+    },
+    {
+      "id": "P133",
+      "name": "Stanislovas Radvila II",
+      "birth": 1559,
+      "death": 1599
+    },
+    {
+      "id": "P134",
+      "name": "Ona Ketler Radvilienė",
+      "birth": 1567,
+      "death": 1617
+    },
+    {
+      "id": "P135",
+      "name": "Jonas Albertas Radvila",
+      "birth": 1591,
+      "death": 1626
+    },
+    {
+      "id": "P136",
+      "name": "Lavinija Koreckaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P137",
+      "name": "Mykolas Karolis Radvila",
+      "birth": "after 1614",
+      "death": 1656
+    },
+    {
+      "id": "P138",
+      "name": "Izabelė Kotryna Sapiegaitė",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P139",
+      "name": "Stanislovas Kazimieras Radvila",
+      "birth": 1648,
+      "death": 1690
+    },
+    {
+      "id": "P140",
+      "name": "Marija Kristina de Bethune",
+      "birth": null,
+      "death": null
+    },
+    {
+      "id": "P141",
+      "name": "Albertas Stanislovas Radvila",
+      "birth": 1593,
+      "death": 1656
+    },
+    {
+      "id": "P142",
+      "name": "Kristina Eufemija Radvilaitė",
+      "birth": 1598,
+      "death": 1658
+    },
+    {
+      "id": "P143",
+      "name": "Joana Kotryna Radvilaitė",
+      "birth": null,
+      "death": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "P1",
+      "to": "P2",
+      "type": "spouse"
+    },
+    {
+      "from": "P1",
+      "to": "P3",
+      "type": "parent"
+    },
+    {
+      "from": "P2",
+      "to": "P3",
+      "type": "parent"
+    },
+    {
+      "from": "P3",
+      "to": "P4",
+      "type": "spouse"
+    },
+    {
+      "from": "P3",
+      "to": "P5",
+      "type": "parent"
+    },
+    {
+      "from": "P4",
+      "to": "P5",
+      "type": "parent"
+    },
+    {
+      "from": "P3",
+      "to": "P6",
+      "type": "parent"
+    },
+    {
+      "from": "P4",
+      "to": "P6",
+      "type": "parent"
+    },
+    {
+      "from": "P3",
+      "to": "P7",
+      "type": "parent"
+    },
+    {
+      "from": "P4",
+      "to": "P7",
+      "type": "parent"
+    },
+    {
+      "from": "P3",
+      "to": "P8",
+      "type": "parent"
+    },
+    {
+      "from": "P4",
+      "to": "P8",
+      "type": "parent"
+    },
+    {
+      "from": "P6",
+      "to": "P9",
+      "type": "spouse"
+    },
+    {
+      "from": "P6",
+      "to": "P10",
+      "type": "spouse"
+    },
+    {
+      "from": "P6",
+      "to": "P11",
+      "type": "spouse"
+    },
+    {
+      "from": "P6",
+      "to": "P12",
+      "type": "parent"
+    },
+    {
+      "from": "P9",
+      "to": "P12",
+      "type": "parent"
+    },
+    {
+      "from": "P6",
+      "to": "P13",
+      "type": "parent"
+    },
+    {
+      "from": "P9",
+      "to": "P13",
+      "type": "parent"
+    },
+    {
+      "from": "P13",
+      "to": "P14",
+      "type": "spouse"
+    },
+    {
+      "from": "P13",
+      "to": "P15",
+      "type": "parent"
+    },
+    {
+      "from": "P14",
+      "to": "P15",
+      "type": "parent"
+    },
+    {
+      "from": "P13",
+      "to": "P16",
+      "type": "parent"
+    },
+    {
+      "from": "P14",
+      "to": "P16",
+      "type": "parent"
+    },
+    {
+      "from": "P16",
+      "to": "P17",
+      "type": "spouse"
+    },
+    {
+      "from": "P16",
+      "to": "P18",
+      "type": "parent"
+    },
+    {
+      "from": "P17",
+      "to": "P18",
+      "type": "parent"
+    },
+    {
+      "from": "P16",
+      "to": "P19",
+      "type": "parent"
+    },
+    {
+      "from": "P17",
+      "to": "P19",
+      "type": "parent"
+    },
+    {
+      "from": "P16",
+      "to": "P20",
+      "type": "parent"
+    },
+    {
+      "from": "P17",
+      "to": "P20",
+      "type": "parent"
+    },
+    {
+      "from": "P16",
+      "to": "P21",
+      "type": "parent"
+    },
+    {
+      "from": "P17",
+      "to": "P21",
+      "type": "parent"
+    },
+    {
+      "from": "P16",
+      "to": "P22",
+      "type": "parent"
+    },
+    {
+      "from": "P17",
+      "to": "P22",
+      "type": "parent"
+    },
+    {
+      "from": "P16",
+      "to": "P23",
+      "type": "parent"
+    },
+    {
+      "from": "P17",
+      "to": "P23",
+      "type": "parent"
+    },
+    {
+      "from": "P16",
+      "to": "P24",
+      "type": "parent"
+    },
+    {
+      "from": "P17",
+      "to": "P24",
+      "type": "parent"
+    },
+    {
+      "from": "P19",
+      "to": "P25",
+      "type": "spouse"
+    },
+    {
+      "from": "P19",
+      "to": "P26",
+      "type": "spouse"
+    },
+    {
+      "from": "P19",
+      "to": "P27",
+      "type": "parent"
+    },
+    {
+      "from": "P25",
+      "to": "P27",
+      "type": "parent"
+    },
+    {
+      "from": "P19",
+      "to": "P28",
+      "type": "parent"
+    },
+    {
+      "from": "P25",
+      "to": "P28",
+      "type": "parent"
+    },
+    {
+      "from": "P19",
+      "to": "P29",
+      "type": "parent"
+    },
+    {
+      "from": "P25",
+      "to": "P29",
+      "type": "parent"
+    },
+    {
+      "from": "P19",
+      "to": "P30",
+      "type": "parent"
+    },
+    {
+      "from": "P25",
+      "to": "P30",
+      "type": "parent"
+    },
+    {
+      "from": "P30",
+      "to": "P31",
+      "type": "spouse"
+    },
+    {
+      "from": "P30",
+      "to": "P32",
+      "type": "spouse"
+    },
+    {
+      "from": "P34",
+      "to": "P33",
+      "type": "parent"
+    },
+    {
+      "from": "P39",
+      "to": "P40",
+      "type": "spouse"
+    },
+    {
+      "from": "P39",
+      "to": "P41",
+      "type": "parent"
+    },
+    {
+      "from": "P40",
+      "to": "P41",
+      "type": "parent"
+    },
+    {
+      "from": "P41",
+      "to": "P42",
+      "type": "spouse"
+    },
+    {
+      "from": "P41",
+      "to": "P43",
+      "type": "spouse"
+    },
+    {
+      "from": "P41",
+      "to": "P44",
+      "type": "parent"
+    },
+    {
+      "from": "P41",
+      "to": "P45",
+      "type": "parent"
+    },
+    {
+      "from": "P43",
+      "to": "P45",
+      "type": "parent"
+    },
+    {
+      "from": "P20",
+      "to": "P46",
+      "type": "spouse"
+    },
+    {
+      "from": "P20",
+      "to": "P47",
+      "type": "spouse"
+    },
+    {
+      "from": "P20",
+      "to": "P48",
+      "type": "spouse"
+    },
+    {
+      "from": "P33",
+      "to": "P49",
+      "type": "parent"
+    },
+    {
+      "from": "P49",
+      "to": "P50",
+      "type": "parent"
+    },
+    {
+      "from": "P49",
+      "to": "P51",
+      "type": "parent"
+    },
+    {
+      "from": "P50",
+      "to": "P52",
+      "type": "parent"
+    },
+    {
+      "from": "P51",
+      "to": "P53",
+      "type": "parent"
+    },
+    {
+      "from": "P51",
+      "to": "P54",
+      "type": "parent"
+    },
+    {
+      "from": "P51",
+      "to": "P55",
+      "type": "parent"
+    },
+    {
+      "from": "P55",
+      "to": "P56",
+      "type": "spouse"
+    },
+    {
+      "from": "P55",
+      "to": "P57",
+      "type": "parent"
+    },
+    {
+      "from": "P56",
+      "to": "P57",
+      "type": "parent"
+    },
+    {
+      "from": "P57",
+      "to": "P58",
+      "type": "spouse"
+    },
+    {
+      "from": "P57",
+      "to": "P59",
+      "type": "parent"
+    },
+    {
+      "from": "P58",
+      "to": "P59",
+      "type": "parent"
+    },
+    {
+      "from": "P57",
+      "to": "P60",
+      "type": "parent"
+    },
+    {
+      "from": "P58",
+      "to": "P60",
+      "type": "parent"
+    },
+    {
+      "from": "P55",
+      "to": "P61",
+      "type": "parent"
+    },
+    {
+      "from": "P55",
+      "to": "P62",
+      "type": "parent"
+    },
+    {
+      "from": "P55",
+      "to": "P63",
+      "type": "parent"
+    },
+    {
+      "from": "P55",
+      "to": "P64",
+      "type": "parent"
+    },
+    {
+      "from": "P6",
+      "to": "P65",
+      "type": "parent"
+    },
+    {
+      "from": "P11",
+      "to": "P65",
+      "type": "parent"
+    },
+    {
+      "from": "P6",
+      "to": "P66",
+      "type": "parent"
+    },
+    {
+      "from": "P11",
+      "to": "P66",
+      "type": "parent"
+    },
+    {
+      "from": "P66",
+      "to": "P67",
+      "type": "spouse"
+    },
+    {
+      "from": "P66",
+      "to": "P68",
+      "type": "spouse"
+    },
+    {
+      "from": "P66",
+      "to": "P69",
+      "type": "parent"
+    },
+    {
+      "from": "P67",
+      "to": "P69",
+      "type": "parent"
+    },
+    {
+      "from": "P66",
+      "to": "P70",
+      "type": "parent"
+    },
+    {
+      "from": "P67",
+      "to": "P70",
+      "type": "parent"
+    },
+    {
+      "from": "P66",
+      "to": "P71",
+      "type": "parent"
+    },
+    {
+      "from": "P67",
+      "to": "P71",
+      "type": "parent"
+    },
+    {
+      "from": "P66",
+      "to": "P72",
+      "type": "parent"
+    },
+    {
+      "from": "P67",
+      "to": "P72",
+      "type": "parent"
+    },
+    {
+      "from": "P72",
+      "to": "P73",
+      "type": "spouse"
+    },
+    {
+      "from": "P72",
+      "to": "P74",
+      "type": "parent"
+    },
+    {
+      "from": "P73",
+      "to": "P74",
+      "type": "parent"
+    },
+    {
+      "from": "P74",
+      "to": "P75",
+      "type": "parent"
+    },
+    {
+      "from": "P74",
+      "to": "P76",
+      "type": "parent"
+    },
+    {
+      "from": "P74",
+      "to": "P77",
+      "type": "parent"
+    },
+    {
+      "from": "P76",
+      "to": "P78",
+      "type": "spouse"
+    },
+    {
+      "from": "P76",
+      "to": "P79",
+      "type": "parent"
+    },
+    {
+      "from": "P78",
+      "to": "P79",
+      "type": "parent"
+    },
+    {
+      "from": "P79",
+      "to": "P80",
+      "type": "parent"
+    },
+    {
+      "from": "P76",
+      "to": "P81",
+      "type": "parent"
+    },
+    {
+      "from": "P78",
+      "to": "P81",
+      "type": "parent"
+    },
+    {
+      "from": "P81",
+      "to": "P82",
+      "type": "spouse"
+    },
+    {
+      "from": "P81",
+      "to": "P83",
+      "type": "parent"
+    },
+    {
+      "from": "P82",
+      "to": "P83",
+      "type": "parent"
+    },
+    {
+      "from": "P83",
+      "to": "P84",
+      "type": "parent"
+    },
+    {
+      "from": "P84",
+      "to": "P85",
+      "type": "spouse"
+    },
+    {
+      "from": "P84",
+      "to": "P86",
+      "type": "parent"
+    },
+    {
+      "from": "P85",
+      "to": "P86",
+      "type": "parent"
+    },
+    {
+      "from": "P84",
+      "to": "P87",
+      "type": "parent"
+    },
+    {
+      "from": "P85",
+      "to": "P87",
+      "type": "parent"
+    },
+    {
+      "from": "P87",
+      "to": "P89",
+      "type": "spouse"
+    },
+    {
+      "from": "P87",
+      "to": "P90",
+      "type": "parent"
+    },
+    {
+      "from": "P89",
+      "to": "P90",
+      "type": "parent"
+    },
+    {
+      "from": "P90",
+      "to": "P91",
+      "type": "spouse"
+    },
+    {
+      "from": "P90",
+      "to": "P92",
+      "type": "parent"
+    },
+    {
+      "from": "P91",
+      "to": "P92",
+      "type": "parent"
+    },
+    {
+      "from": "P87",
+      "to": "P93",
+      "type": "parent"
+    },
+    {
+      "from": "P89",
+      "to": "P93",
+      "type": "parent"
+    },
+    {
+      "from": "P93",
+      "to": "P94",
+      "type": "spouse"
+    },
+    {
+      "from": "P93",
+      "to": "P95",
+      "type": "parent"
+    },
+    {
+      "from": "P94",
+      "to": "P95",
+      "type": "parent"
+    },
+    {
+      "from": "P87",
+      "to": "P96",
+      "type": "parent"
+    },
+    {
+      "from": "P89",
+      "to": "P96",
+      "type": "parent"
+    },
+    {
+      "from": "P88",
+      "to": "P97",
+      "type": "parent"
+    },
+    {
+      "from": "P97",
+      "to": "P98",
+      "type": "spouse"
+    },
+    {
+      "from": "P97",
+      "to": "P99",
+      "type": "parent"
+    },
+    {
+      "from": "P98",
+      "to": "P99",
+      "type": "parent"
+    },
+    {
+      "from": "P99",
+      "to": "P100",
+      "type": "spouse"
+    },
+    {
+      "from": "P99",
+      "to": "P101",
+      "type": "parent"
+    },
+    {
+      "from": "P100",
+      "to": "P101",
+      "type": "parent"
+    },
+    {
+      "from": "P99",
+      "to": "P102",
+      "type": "parent"
+    },
+    {
+      "from": "P100",
+      "to": "P102",
+      "type": "parent"
+    },
+    {
+      "from": "P99",
+      "to": "P103",
+      "type": "parent"
+    },
+    {
+      "from": "P100",
+      "to": "P103",
+      "type": "parent"
+    },
+    {
+      "from": "P99",
+      "to": "P104",
+      "type": "parent"
+    },
+    {
+      "from": "P100",
+      "to": "P104",
+      "type": "parent"
+    },
+    {
+      "from": "P104",
+      "to": "P105",
+      "type": "spouse"
+    },
+    {
+      "from": "P104",
+      "to": "P106",
+      "type": "spouse"
+    },
+    {
+      "from": "P104",
+      "to": "P107",
+      "type": "spouse"
+    },
+    {
+      "from": "P104",
+      "to": "P108",
+      "type": "parent"
+    },
+    {
+      "from": "P104",
+      "to": "P109",
+      "type": "parent"
+    },
+    {
+      "from": "P104",
+      "to": "P110",
+      "type": "parent"
+    },
+    {
+      "from": "P114",
+      "to": "P115",
+      "type": "spouse"
+    },
+    {
+      "from": "P116",
+      "to": "P117",
+      "type": "spouse"
+    },
+    {
+      "from": "P114",
+      "to": "P116",
+      "type": "parent"
+    },
+    {
+      "from": "P115",
+      "to": "P116",
+      "type": "parent"
+    },
+    {
+      "from": "P118",
+      "to": "P119",
+      "type": "spouse"
+    },
+    {
+      "from": "P114",
+      "to": "P118",
+      "type": "parent"
+    },
+    {
+      "from": "P115",
+      "to": "P118",
+      "type": "parent"
+    },
+    {
+      "from": "P120",
+      "to": "P121",
+      "type": "spouse"
+    },
+    {
+      "from": "P120",
+      "to": "P122",
+      "type": "parent"
+    },
+    {
+      "from": "P121",
+      "to": "P122",
+      "type": "parent"
+    },
+    {
+      "from": "P120",
+      "to": "P123",
+      "type": "parent"
+    },
+    {
+      "from": "P121",
+      "to": "P123",
+      "type": "parent"
+    },
+    {
+      "from": "P120",
+      "to": "P124",
+      "type": "parent"
+    },
+    {
+      "from": "P121",
+      "to": "P124",
+      "type": "parent"
+    },
+    {
+      "from": "P120",
+      "to": "P125",
+      "type": "parent"
+    },
+    {
+      "from": "P121",
+      "to": "P125",
+      "type": "parent"
+    },
+    {
+      "from": "P125",
+      "to": "P126",
+      "type": "parent"
+    },
+    {
+      "from": "P123",
+      "to": "P127",
+      "type": "spouse"
+    },
+    {
+      "from": "P123",
+      "to": "P128",
+      "type": "spouse"
+    },
+    {
+      "from": "P123",
+      "to": "P129",
+      "type": "parent"
+    },
+    {
+      "from": "P124",
+      "to": "P130",
+      "type": "spouse"
+    },
+    {
+      "from": "P1",
+      "to": "P131",
+      "type": "parent"
+    },
+    {
+      "from": "P2",
+      "to": "P131",
+      "type": "parent"
+    },
+    {
+      "from": "P1",
+      "to": "P132",
+      "type": "parent"
+    },
+    {
+      "from": "P2",
+      "to": "P132",
+      "type": "parent"
+    },
+    {
+      "from": "P1",
+      "to": "P133",
+      "type": "parent"
+    },
+    {
+      "from": "P2",
+      "to": "P133",
+      "type": "parent"
+    },
+    {
+      "from": "P132",
+      "to": "P134",
+      "type": "spouse"
+    },
+    {
+      "from": "P132",
+      "to": "P135",
+      "type": "parent"
+    },
+    {
+      "from": "P134",
+      "to": "P135",
+      "type": "parent"
+    },
+    {
+      "from": "P135",
+      "to": "P136",
+      "type": "spouse"
+    },
+    {
+      "from": "P137",
+      "to": "P138",
+      "type": "spouse"
+    },
+    {
+      "from": "P135",
+      "to": "P137",
+      "type": "parent"
+    },
+    {
+      "from": "P136",
+      "to": "P137",
+      "type": "parent"
+    },
+    {
+      "from": "P139",
+      "to": "P140",
+      "type": "spouse"
+    },
+    {
+      "from": "P137",
+      "to": "P139",
+      "type": "parent"
+    },
+    {
+      "from": "P138",
+      "to": "P139",
+      "type": "parent"
+    },
+    {
+      "from": "P133",
+      "to": "P141",
+      "type": "parent"
+    },
+    {
+      "from": "P133",
+      "to": "P142",
+      "type": "parent"
+    },
+    {
+      "from": "P26",
+      "to": "P34",
+      "type": "spouse"
+    },
+    {
+      "from": "P26",
+      "to": "P33",
+      "type": "parent"
+    },
+    {
+      "from": "P33",
+      "to": "P35",
+      "type": "parent"
+    },
+    {
+      "from": "P33",
+      "to": "P36",
+      "type": "parent"
+    },
+    {
+      "from": "P33",
+      "to": "P37",
+      "type": "parent"
+    },
+    {
+      "from": "P33",
+      "to": "P38",
+      "type": "parent"
+    },
+    {
+      "from": "P33",
+      "to": "P39",
+      "type": "parent"
+    },
+    {
+      "from": "P84",
+      "to": "P88",
+      "type": "parent"
+    },
+    {
+      "from": "P85",
+      "to": "P88",
+      "type": "parent"
+    },
+    {
+      "from": "P106",
+      "to": "P108",
+      "type": "parent"
+    },
+    {
+      "from": "P6",
+      "to": "P143",
+      "type": "parent"
+    },
+    {
+      "from": "P9",
+      "to": "P143",
+      "type": "parent"
+    }
+  ]
+}
