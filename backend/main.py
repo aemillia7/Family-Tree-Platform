@@ -1,9 +1,12 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List
-from neo4j import GraphDatabase
 import os
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker, Session
+from models import Base, Person, Family, FamilyChildLink
+from security import get_password_hash, verify_password
 
 app = FastAPI()
 
@@ -22,9 +25,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Best Practice: Load config from Environment Variables (defined in docker-compose.yml)
-URI = os.getenv("NEO4J_URI", "bolt://neo4j:7687")
-AUTH = (os.getenv("NEO4J_USER", "neo4j"), os.getenv("NEO4J_PASSWORD", "password123"))
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:password123@localhost:5432/family_tree")
+
+engine = create_engine(DATABASE_URL)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# Ensure models are created
+Base.metadata.create_all(bind=engine)
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 # --- Pydantic Models for Response Structure ---
 class NetworkNode(BaseModel):
@@ -48,131 +62,112 @@ class PersonCreate(BaseModel):
 
 @app.get("/")
 def read_root():
-    return {"System": "Family Tree Graph Platform", "Database": "Neo4j"}
+    return {"System": "Family Tree Graph Platform", "Database": "PostgreSQL"}
 
 @app.get("/db-test")
-def test_db_connection():
+def test_db_connection(db: Session = Depends(get_db)):
     """
-    Tests the connection to Neo4j by verifying connectivity.
+    Tests the connection to PostgreSQL by verifying connectivity.
     """
-    driver = None
     try:
-        # Initialize the driver
-        driver = GraphDatabase.driver(URI, auth=AUTH)
-        # Verify we can talk to the DB
-        driver.verify_connectivity()
-        return {"status": "success", "message": "Connected to Neo4j Graph Database!"}
+        db.execute(text("SELECT 1"))
+        return {"status": "success", "message": "Connected to PostgreSQL Database!"}
     except Exception as e:
         return {"status": "error", "message": str(e)}
-    finally:
-        if driver:
-            driver.close()
+
+@app.post("/register/")
+def register_user(username: str, email: str, password: str, db: Session = Depends(get_db)):
+    """
+    Registers a new user, hashing their password before saving to the database.
+    """
+    # 1. Hash the incoming password
+    safe_hashed_password = get_password_hash(raw_password)
+    
+    # 2. Create the user object using ONLY the hash
+    new_user = User(
+        username=username,
+        email=email,
+        hashed_password=safe_hashed_password
+    )
+    
+    # 3. Save to database
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+        return {"status": "success", "message": "User securely created"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Username or email already exists")
 
 @app.post("/persons/")
-def create_person(person: PersonCreate):
+def create_person(person: PersonCreate, db: Session = Depends(get_db)):
     """
-    Creates a new Person node in the Neo4j database.
+    Creates a new Person record in the PostgreSQL database.
     """
-    driver = None
     try:
-        driver = GraphDatabase.driver(URI, auth=AUTH)
-        
-        # Combine names for the 'name' property
-        full_name = f"{person.first_name} {person.last_name}"
-        
-        # Use simple creation query. 
-        # Note: elementId() is standard for Neo4j 5+. Older versions use id().
-        # We will use 'elementId(p)' for forward compatibility.
-        query = """
-        CREATE (p:Person {
-            name: $name,
-            birth_year: $birth_year,
-            gender: $gender
-        })
-        RETURN elementId(p) as id, p.name as name
-        """
-        
-        with driver.session() as session:
-            result = session.run(query, name=full_name, birth_year=person.birth_year, gender=person.gender, first_name=person.first_name, last_name=person.last_name)
-            record = result.single()
-            if record:
-                return {"status": "success", "id": record["id"], "name": record["name"]}
-            else:
-                raise HTTPException(status_code=500, detail="Failed to create person record")
-                
+        new_person = Person(
+            given_name=person.first_name,
+            surname=person.last_name,
+            gender=person.gender,
+            json_data={"birth_year": person.birth_year}
+        )
+        db.add(new_person)
+        db.commit()
+        db.refresh(new_person)
+        full_name = f"{new_person.given_name} {new_person.surname}"
+        return {"status": "success", "id": str(new_person.record_id), "name": full_name}
     except Exception as e:
+        db.rollback()
         print(f"Error creating person: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        if driver:
-            driver.close()
-
-
 
 @app.get("/api/network", response_model=NetworkResponse)
-def get_network_graph():
+def get_network_graph(db: Session = Depends(get_db)):
     """
-    Retrieves all Person nodes and relationships between them to build a graph network.
+    Retrieves all Person records and Family relationships to build a graph network.
     Returns JSON object with 'nodes' and 'edges' lists.
     """
-    driver = GraphDatabase.driver(URI, auth=AUTH)
     try:
-        # Best Practice: Use Cypher projection to return exact primitive values.
-        # This avoids overhead and mapping issues with Python driver objects.
-        query = """
-        MATCH (n:Person)
-        OPTIONAL MATCH (n)-[r]->(m:Person)
-        RETURN 
-            elementId(n) AS source_id, 
-            n.name AS source_name,
-            elementId(m) AS target_id, 
-            m.name AS target_name,
-            type(r) AS rel_type
-        """
-        
-        with driver.session() as session:
-            result = session.run(query)
-            
-            nodes_dict = {}
-            edges_list = []
-            
-            for record in result:
-                source_id = record["source_id"]
-                
-                # Add the source node if it doesn't exist in our dictionary
-                if source_id not in nodes_dict:
-                    nodes_dict[source_id] = NetworkNode(
-                        id=source_id,
-                        label=record["source_name"] or "Unknown Person"
-                    )
-                
-                target_id = record["target_id"]
-                rel_type = record["rel_type"]
-                
-                # If a relationship exists, target_id and rel_type will be populated
-                if target_id and rel_type:
-                    
-                    # Add the target node if it doesn't exist
-                    if target_id not in nodes_dict:
-                        nodes_dict[target_id] = NetworkNode(
-                            id=target_id,
-                            label=record["target_name"] or "Unknown Person"
-                        )
-                    
-                    # Append the edge using the primitive string values
+        persons = db.query(Person).all()
+        families = db.query(Family).all()
+        child_links = db.query(FamilyChildLink).all()
+
+        nodes_dict = {}
+        for p in persons:
+            label = f"{p.given_name or ''} {p.surname or ''}".strip() or "Unknown Person"
+            nodes_dict[str(p.record_id)] = NetworkNode(id=str(p.record_id), label=label)
+
+        edges_list = []
+        for f in families:
+            if f.partner1_id and f.partner2_id:
+                edges_list.append(NetworkEdge(
+                    source=str(f.partner1_id),
+                    target=str(f.partner2_id),
+                    type="MARRIED_TO"
+                ))
+
+        for link in child_links:
+            # We add CHILD_OF links from children to both parents
+            family = db.query(Family).filter(Family.record_id == link.family_id).first()
+            if family:
+                if family.partner1_id:
                     edges_list.append(NetworkEdge(
-                        source=source_id,
-                        target=target_id,
-                        type=rel_type
+                        source=str(link.child_person_id),
+                        target=str(family.partner1_id),
+                        type="CHILD_OF"
+                    ))
+                if family.partner2_id:
+                    edges_list.append(NetworkEdge(
+                        source=str(link.child_person_id),
+                        target=str(family.partner2_id),
+                        type="CHILD_OF"
                     ))
 
-            return NetworkResponse(
-                nodes=list(nodes_dict.values()),
-                edges=edges_list
-            )
-            
+        return NetworkResponse(
+            nodes=list(nodes_dict.values()),
+            edges=edges_list
+        )
     except Exception as e:
         print(f"Error fetching network: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        driver.close()
