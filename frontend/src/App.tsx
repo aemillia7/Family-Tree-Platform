@@ -12,6 +12,7 @@ function App() {
   })
   
   const [status, setStatus] = useState('')
+  const [refreshTrigger, setRefreshTrigger] = useState(0)
 
   // Handle text input changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -36,7 +37,8 @@ function App() {
         },
         body: JSON.stringify({
           ...formData,
-          birth_year: parseInt(formData.birth_year) // Ensure it sends a Number, not String
+          birth_year: parseInt(formData.birth_year), // Ensure it sends a Number, not String
+          branch_id: "91741732-18bd-462c-b2dd-da6cfdd14225"
         }),
       })
 
@@ -44,6 +46,7 @@ function App() {
 
       const data = await response.json()
       setStatus(`Success! Created ID: ${data.id}`)
+      setRefreshTrigger(prev => prev + 1)
       
       // Clear form
       setFormData({...formData, first_name: '', last_name: '', birth_year: ''})
@@ -84,7 +87,7 @@ function App() {
       </div>
 
     {/* Render the Network Graph Component */}
-    <NetworkGraph />
+    <NetworkGraph refreshTrigger={refreshTrigger} />
 
     </div>
   )

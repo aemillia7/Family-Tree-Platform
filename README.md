@@ -35,6 +35,17 @@ The project is configured for hot-reloading:
 - **Backend**: Changes in the `backend/` directory will automatically reload the server.
 - **Frontend**: Changes in the `frontend/` directory will trigger a browser refresh.
 
+## 🧪 Testing
+
+The backend utilizes `pytest` for a robust, automated test suite. It covers standalone unit logic, strict database constraints (PostgreSQL), and RESTful API endpoints. 
+
+To execute the test suite, ensure your Docker containers are running (`docker compose up -d`), then use the following commands:
+
+**Run the entire backend test suite:**
+```bash
+docker compose exec backend pytest
+```
+
 ### Credentials
 - **Postgres**:
   - Username: `postgres`
@@ -47,3 +58,4 @@ The project is configured for hot-reloading:
 ```bash
 docker exec -it family_tree_backend python populate_db.py
 ```
+
