@@ -1,8 +1,22 @@
+# --- Core Framework & Server ---
 fastapi
 uvicorn[standard]
-sqlalchemy
-eralchemy2
-psycopg2-binary
 pydantic
+email-validator
 python-multipart
+
+# --- Database & ORM ---
+sqlalchemy
+SQLAlchemy-Utils
+psycopg2-binary
+
+# --- Security ---
 bcrypt
+
+# --- Data Science & Graph Utilities ---
+eralchemy2
+
+# --- Testing ---
+pytest
+pytest-cov
+httpx

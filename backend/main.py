@@ -1,12 +1,13 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List
 import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, Session
-from models import Base, Person, Family, FamilyChildLink
+from models import Base, Person, Family, FamilyChildLink, User
 from security import get_password_hash, verify_password
+from schema import NetworkNode, NetworkEdge, NetworkResponse, PersonCreate, UserCreate
 
 app = FastAPI()
 
@@ -40,26 +41,6 @@ def get_db():
     finally:
         db.close()
 
-# --- Pydantic Models for Response Structure ---
-class NetworkNode(BaseModel):
-    id: str
-    label: str
-
-class NetworkEdge(BaseModel):
-    source: str
-    target: str
-    type: str
-
-class NetworkResponse(BaseModel):
-    nodes: List[NetworkNode]
-    edges: List[NetworkEdge]
-
-class PersonCreate(BaseModel):
-    first_name: str
-    last_name: str
-    birth_year: int
-    gender: str
-
 @app.get("/")
 def read_root():
     return {"System": "Family Tree Graph Platform", "Database": "PostgreSQL"}
@@ -75,31 +56,35 @@ def test_db_connection(db: Session = Depends(get_db)):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
-@app.post("/register/")
-def register_user(username: str, email: str, password: str, db: Session = Depends(get_db)):
+@app.post("/register/", status_code=status.HTTP_201_CREATED)
+def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
     """
-    Registers a new user, hashing their password before saving to the database.
+    Registers a new user using a Pydantic schema for the request body.
     """
-    # 1. Hash the incoming password
-    safe_hashed_password = get_password_hash(raw_password)
+    # 1. Access data from the validated Pydantic model
+    # The bug 'raw_password' is fixed here by using user_data.password
+    hashed_pw = get_password_hash(user_data.password)
     
-    # 2. Create the user object using ONLY the hash
     new_user = User(
-        username=username,
-        email=email,
-        hashed_password=safe_hashed_password
+        username=user_data.username,
+        email=user_data.email,
+        hashed_password=hashed_pw
     )
     
-    # 3. Save to database
     try:
         db.add(new_user)
         db.commit()
         db.refresh(new_user)
-        return {"status": "success", "message": "User securely created"}
-    except Exception as e:
+        return {"status": "success", "user_id": str(new_user.id)}
+    except Exception:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Username or email already exists")
-
+        # High-security practice: Don't reveal exactly if it was the email or username
+        # to prevent account enumeration, but a 400 error is fine for development.
+        raise HTTPException(
+            status_code=400, 
+            detail="Registration failed. Username or email might already be taken."
+        )
+        
 @app.post("/persons/")
 def create_person(person: PersonCreate, db: Session = Depends(get_db)):
     """
@@ -110,6 +95,7 @@ def create_person(person: PersonCreate, db: Session = Depends(get_db)):
             given_name=person.first_name,
             surname=person.last_name,
             gender=person.gender,
+            branch_id=person.branch_id,
             json_data={"birth_year": person.birth_year}
         )
         db.add(new_person)

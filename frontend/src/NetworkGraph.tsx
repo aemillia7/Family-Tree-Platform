@@ -29,7 +29,11 @@ interface ForceGraphInstance {
     resumeAnimation(): void;
 }
 
-const NetworkGraph = () => {
+interface NetworkGraphProps {
+    refreshTrigger: number;
+}
+
+const NetworkGraph = ({ refreshTrigger }: NetworkGraphProps) => {
     const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
     // Use a ref to access the graph instance if needed
     const fgRef = useRef<ForceGraphInstance | undefined>(undefined);
@@ -56,7 +60,7 @@ const NetworkGraph = () => {
                 setGraphData({ nodes, links });
             })
             .catch(err => console.error("Error fetching graph data:", err));
-    }, []);
+    }, [refreshTrigger]);
 
     return (
         <div style={{ border: "1px solid #ccc", marginTop: "20px", borderRadius: "8px", overflow: "hidden" }}>
