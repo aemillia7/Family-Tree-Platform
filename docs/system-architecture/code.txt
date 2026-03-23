@@ -1,0 +1,184 @@
+workspace "Family Tree Management System" "Component-level architecture" {
+
+    !identifiers hierarchical
+
+    model {
+
+        user = person "User" "Logs in and manages family trees"
+
+        familyTreeSystem = softwareSystem "Family Tree Management System" {
+
+            frontend = container "Frontend Application" "User interface" "React" {
+                tags "Frontend"
+
+                appShell = component "Application Shell Component" "Main page, routing, and navigation" {
+                    tags "FrontendComponent"
+                }
+
+                authComponent = component "Authentication Component" "Handles user login and authentication" {
+                    tags "FrontendComponent"
+                }
+
+                personUI = component "Person Management Component" "Create and edit persons" {
+                    tags "FrontendComponent"
+                }
+
+                relationshipUI = component "Relationship Management Component" "Create and manage relationships" {
+                    tags "FrontendComponent"
+                }
+
+                treeUI = component "Tree Visualization Component" "Displays family tree structures" {
+                    tags "FrontendComponent"
+                }
+
+                subtreeUI = component "SubTree Management Component" "Handles subtree creation and merging" {
+                    tags "FrontendComponent"
+                }
+
+                apiClient = component "API Client Component" "Handles HTTP communication with backend" {
+                    tags "APIClient"
+                }
+            }
+
+            backend = container "Backend Application" "REST API and business logic" "FastAPI" {
+                tags "Backend"
+
+                apiComponent = component "API Component" "Exposes and routes REST API endpoints" {
+                    tags "BackendAPI"
+                }
+
+                serviceComponent = component "Business Logic Component" "Implements application business rules" {
+                    tags "BackendComponent"
+                }
+
+                repositoryComponent = component "Data Access Component" "Handles all database read and write operations" {
+                    tags "BackendComponent"
+                }
+
+                domainComponent = component "Domain Model Component" "Core entities: Person, Relationship, SubTree, MergeMapping" {
+                    tags "BackendComponent"
+                }
+            }
+
+            database = container "Database" "Stores persistent family tree data" "PostgreSQL" {
+                tags "Database"
+            }
+
+        }
+
+
+        # User → Frontend
+        user -> familyTreeSystem.frontend.authComponent "Logs in"
+        user -> familyTreeSystem.frontend.appShell "Uses application"
+
+        # Frontend internal relationships
+        familyTreeSystem.frontend.authComponent -> familyTreeSystem.frontend.apiClient "Sends login request"
+
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.personUI
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.relationshipUI
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.treeUI
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.subtreeUI
+
+        familyTreeSystem.frontend.personUI -> familyTreeSystem.frontend.apiClient
+        familyTreeSystem.frontend.relationshipUI -> familyTreeSystem.frontend.apiClient
+        familyTreeSystem.frontend.treeUI -> familyTreeSystem.frontend.apiClient
+        familyTreeSystem.frontend.subtreeUI -> familyTreeSystem.frontend.apiClient
+
+        # Frontend → Backend
+        familyTreeSystem.frontend.apiClient -> familyTreeSystem.backend.apiComponent "Sends REST API requests"
+
+        # Backend internal flow
+        familyTreeSystem.backend.apiComponent -> familyTreeSystem.backend.serviceComponent "Delegates to business logic"
+        familyTreeSystem.backend.serviceComponent -> familyTreeSystem.backend.repositoryComponent "Accesses data"
+        familyTreeSystem.backend.repositoryComponent -> familyTreeSystem.backend.domainComponent "Maps to domain models"
+        familyTreeSystem.backend.repositoryComponent -> familyTreeSystem.database "Reads and writes data"
+
+    }
+
+
+    views {
+
+        systemContext familyTreeSystem {
+            include *
+            autolayout lr
+        }
+
+        container familyTreeSystem {
+            include *
+            autolayout tb
+        }
+
+        component familyTreeSystem.frontend {
+            include *
+            autolayout tb
+            description "Frontend components"
+        }
+
+        component familyTreeSystem.backend {
+            include *
+            autolayout tb
+            description "Backend components"
+        }
+
+
+        styles {
+
+            element "Person" {
+                shape person
+                background #08427b
+                color #ffffff
+            }
+
+            element "Frontend" {
+                background #d1ecf1
+                color #000000
+                shape WebBrowser
+            }
+
+            element "Backend" {
+                background #d4edda
+                color #000000
+                shape Pipe
+            }
+
+            element "Database" {
+                background #f8d7da
+                color #000000
+                shape Cylinder
+            }
+
+            element "FrontendComponent" {
+                background #d1ecf1
+                color #000000
+                shape RoundedBox
+            }
+
+            element "APIClient" {
+                background #cce5ff
+                color #000000
+                shape Component
+            }
+
+            element "BackendAPI" {
+                background #d4edda
+                color #000000
+                shape RoundedBox
+            }
+
+            element "BackendComponent" {
+                background #d4edda
+                color #000000
+                shape RoundedBox
+            }
+
+            element "DomainModel" {
+                background #fff3cd
+                color #000000
+                shape Hexagon
+            }
+
+        }
+
+    }
+
+}
