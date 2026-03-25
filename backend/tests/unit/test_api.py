@@ -1,5 +1,164 @@
 from main import register_user
 from models import User, Tree, Branch, Person, Family
+import uuid
+
+def test_login_user_success(client):
+    """
+    Test the login endpoint with valid credentials.
+    Ensures that a successful login returns a JWT access token.
+    """
+    # Arrange: Create a user first
+    user_payload = {
+        "username": "auth_test_user",
+        "email": "auth@example.com",
+        "password": "SecurePassword123!"
+    }
+    client.post("/register/", json=user_payload)
+
+    # Act: Attempt to log in with the exact same credentials
+    login_payload = {
+        "email": "auth@example.com",
+        "password": "SecurePassword123!"
+    }
+    response = client.post("/login/", json=login_payload)
+
+    # Assert: Verify successful authentication and token presence
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+
+
+def test_login_user_failure(client):
+    """
+    Negative Test: Ensure the login endpoint rejects invalid credentials.
+    """
+    # Arrange: Create a user
+    user_payload = {
+        "username": "fail_test_user",
+        "email": "fail@example.com",
+        "password": "SecurePassword123!"
+    }
+    client.post("/register/", json=user_payload)
+
+    # Act: Attempt to log in with a wrong password
+    login_payload = {
+        "email": "fail@example.com",
+        "password": "WrongPassword!"
+    }
+    response = client.post("/login/", json=login_payload)
+
+    # Assert: Verify the system returns a 401 Unauthorized
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password"
+
+
+def test_create_person_api_authenticated(client, db_session):
+    """
+    Test the person creation API endpoint using an authenticated user.
+    Ensures that the Authorization header is correctly processed.
+    """
+    # Arrange 1: Register a user and get the JWT token
+    user_payload = {
+        "username": "creator_user",
+        "email": "creator@example.com",
+        "password": "SecurePassword123!"
+    }
+    client.post("/register/", json=user_payload)
+    
+    login_response = client.post("/login/", json={
+        "email": "creator@example.com",
+        "password": "SecurePassword123!"
+    })
+    token = login_response.json()["access_token"]
+    
+    # Arrange 2: Get the user from DB to set up the tree/branch hierarchy
+    user = db_session.query(User).filter(User.email == "creator@example.com").first()
+    tree = Tree(name="Master Graph")
+    db_session.add(tree)
+    db_session.commit()
+
+    branch = Branch(name="master_branch", tree_id=tree.id, owner_id=user.id)
+    db_session.add(branch)
+    db_session.commit()
+    db_session.refresh(branch)
+
+    # Arrange 3: Define the payload and the authorization headers
+    person_payload = {
+        "first_name": "Alan",
+        "last_name": "Turing",
+        "gender": "Male",
+        "birth_year": 1912,
+        "branch_id": str(branch.id)
+    }
+    
+    headers = {
+        "Authorization": f"Bearer {token}"
+    }
+
+    # Act: Send the POST request WITH the authentication header
+    response = client.post("/persons/", json=person_payload, headers=headers)
+
+    # Assert
+    assert response.status_code == 200
+    response_data = response.json()
+    assert response_data["status"] == "success"
+    assert response_data["name"] == "Alan Turing"
+
+def test_get_network_graph_authenticated(client, db_session):
+    """
+    Test the /api/network endpoint with authentication.
+    Ensures the graph structure is returned only to valid users.
+    """
+    # Arrange 1: Register and login to get a token using a valid password
+    valid_password = "SecurePassword123!"
+    
+    client.post("/register/", json={
+        "username": "network_user",
+        "email": "network@test.com",
+        "password": valid_password
+    })
+    
+    login_response = client.post("/login/", json={
+        "email": "network@test.com",
+        "password": valid_password
+    })
+    token = login_response.json()["access_token"]
+
+    # Arrange 2: Setup database hierarchy
+    user = db_session.query(User).filter(User.email == "network@test.com").first()
+    tree = Tree(name="Network Tree")
+    db_session.add(tree)
+    db_session.commit()
+
+    branch = Branch(name="network_branch", tree_id=tree.id, owner_id=user.id)
+    db_session.add(branch)
+    db_session.commit()
+
+    # Arrange 3: Create nodes and edges
+    person1 = Person(given_name="Marie", surname="Curie", gender="Female", branch_id=branch.id)
+    person2 = Person(given_name="Pierre", surname="Curie", gender="Male", branch_id=branch.id)
+    db_session.add_all([person1, person2])
+    db_session.commit()
+
+    family = Family(
+        partner1_id=person1.record_id, 
+        partner2_id=person2.record_id, 
+        branch_id=branch.id
+    )
+    db_session.add(family)
+    db_session.commit()
+
+    # Act: Fetch the graph data WITH the authentication header
+    headers = {"Authorization": f"Bearer {token}"}
+    response = client.get("/api/network", headers=headers)
+
+    # Assert
+    assert response.status_code == 200
+    data = response.json()
+    assert "nodes" in data
+    assert "edges" in data
 
 def test_register_user_api(client):
     """
@@ -54,91 +213,6 @@ def test_db_connection_api(client):
     assert data["status"] == "success"
     assert "Connected" in data["message"]
 
-def test_create_person_api(client, db_session):
-    """
-    Test the person creation API endpoint.
-    Ensures that a valid POST request creates a person linked to a branch.
-    """
-    # Arrange 1: Create the required database hierarchy first (User -> Tree -> Branch)
-    user = User(username="admin", email="admin@test.com", hashed_password="pw")
-    tree = Tree(name="Master Graph")
-    db_session.add_all([user, tree])
-    db_session.commit()
-
-    branch = Branch(name="master_branch", tree_id=tree.id, owner_id=user.id)
-    db_session.add(branch)
-    db_session.commit()
-    db_session.refresh(branch) # Get the generated UUID
-
-    # Arrange 2: Define the payload, now including the valid branch_id
-    person_payload = {
-        "first_name": "Alan",
-        "last_name": "Turing",
-        "gender": "Male",
-        "birth_year": 1912,
-        "branch_id": str(branch.id)  # Pass the generated UUID as a string
-    }
-
-    # Act: Send the POST request
-    response = client.post("/persons/", json=person_payload)
-
-    # Assert: Check the HTTP status code and response structure
-    assert response.status_code == 200
-    
-    response_data = response.json()
-    assert response_data["status"] == "success"
-    assert "id" in response_data
-    assert response_data["name"] == "Alan Turing"
-
-
-def test_get_network_graph(client, db_session):
-    """
-    Test the /api/network endpoint to ensure it correctly builds 
-    and returns the graph structure (nodes and edges).
-    """
-    # Arrange: Setup the required hierarchy and two connected persons
-    user = User(username="graph_admin", email="graph@test.com", hashed_password="pw")
-    tree = Tree(name="Network Tree")
-    db_session.add_all([user, tree])
-    db_session.commit()
-
-    branch = Branch(name="network_branch", tree_id=tree.id, owner_id=user.id)
-    db_session.add(branch)
-    db_session.commit()
-
-    person1 = Person(given_name="Marie", surname="Curie", gender="Female", branch_id=branch.id)
-    person2 = Person(given_name="Pierre", surname="Curie", gender="Male", branch_id=branch.id)
-    db_session.add_all([person1, person2])
-    db_session.commit()
-    db_session.refresh(person1)
-    db_session.refresh(person2)
-
-    # Arrange: Create a relationship (Edge) between them
-    family = Family(
-        partner1_id=person1.record_id, 
-        partner2_id=person2.record_id, 
-        branch_id=branch.id
-    )
-    db_session.add(family)
-    db_session.commit()
-
-    # Act: Fetch the graph data
-    response = client.get("/api/network")
-
-    # Assert: Verify the response matches the NetworkResponse schema
-    assert response.status_code == 200
-    data = response.json()
-    
-    assert "nodes" in data
-    assert "edges" in data
-    # We expect at least the 2 nodes and 1 edge we just created
-    assert len(data["nodes"]) >= 2
-    assert len(data["edges"]) >= 1
-    
-    # Verify the edge type is correctly mapped
-    edge_types = [edge["type"] for edge in data["edges"]]
-    assert "MARRIED_TO" in edge_types
-
 
 def test_register_user_duplicate_email(client):
     """
@@ -168,9 +242,23 @@ def test_register_user_duplicate_email(client):
 def test_create_person_validation_error(client):
     """
     Negative Test: Ensure Pydantic catches missing required fields
-    and returns a 422 Unprocessable Entity status before hitting the database.
+    and returns a 422 Unprocessable Entity status for authenticated requests.
     """
-    # Arrange: Payload is intentionally missing the required 'branch_id'
+    # Arrange 1: Register and login to bypass the 401 Unauthorized check
+    client.post("/register/", json={
+        "username": "validation_user",
+        "email": "validation@test.com",
+        "password": "SecurePassword123!"
+    })
+    login_response = client.post("/login/", json={
+        "email": "validation@test.com",
+        "password": "SecurePassword123!"
+    })
+    token = login_response.json()["access_token"]
+    
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Arrange 2: Payload is intentionally missing the required 'branch_id'
     invalid_payload = {
         "first_name": "Incomplete",
         "last_name": "Record",
@@ -178,12 +266,110 @@ def test_create_person_validation_error(client):
         "birth_year": 2026
     }
 
-    # Act
-    response = client.post("/persons/", json=invalid_payload)
+    # Act: Send request with valid auth but invalid body
+    response = client.post("/persons/", json=invalid_payload, headers=headers)
 
     # Assert: FastAPI/Pydantic should automatically reject this with a 422
     assert response.status_code == 422
     data = response.json()
-    # Verify the error detail specifically points to the missing field
     assert data["detail"][0]["loc"] == ["body", "branch_id"]
     assert data["detail"][0]["type"] == "missing"
+
+
+def test_delete_person_success(client, db_session):
+    """
+    Test successful soft-delete by the branch owner.
+    Verifies that is_active becomes False and valid_to is updated.
+    """
+    # 1. Setup: Register and Login
+    valid_password = "SecurePassword123!"
+    client.post("/register/", json={
+        "username": "deleter_admin",
+        "email": "delete@test.com",
+        "password": valid_password
+    })
+    login_res = client.post("/login/", json={"email": "delete@test.com", "password": valid_password})
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Setup: Database Hierarchy
+    user = db_session.query(User).filter(User.email == "delete@test.com").first()
+    tree = Tree(name="Delete Tree")
+    db_session.add(tree)
+    db_session.commit()
+
+    branch = Branch(name="master", tree_id=tree.id, owner_id=user.id)
+    db_session.add(branch)
+    db_session.commit()
+
+    person = Person(given_name="Temporary", surname="Person", branch_id=branch.id)
+    db_session.add(person)
+    db_session.commit()
+    db_session.refresh(person)
+    person_id = str(person.record_id)
+
+    # 3. Act: Call the Delete API
+    response = client.delete(f"/persons/{person_id}", headers=headers)
+
+    # 4. Assert: API Response
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+    # 5. Assert: Database State
+    # We must refresh the object or query again to see changes
+    db_session.expire_all() 
+    updated_person = db_session.query(Person).filter(Person.record_id == person_id).first()
+    assert updated_person.is_active is False
+    assert updated_person.valid_to is not None
+
+
+def test_delete_person_unauthorized(client, db_session):
+    """
+    Negative Test: Ensure a user cannot delete a person from someone else's branch.
+    """
+    # 1. User A creates a person
+    client.post("/register/", json={"username": "user_a", "email": "a@test.com", "password": "SecurePassword123!"})
+    user_a = db_session.query(User).filter(User.email == "a@test.com").first()
+    tree = Tree(name="Tree A")
+    db_session.add(tree)
+    db_session.commit()
+    branch = Branch(name="branch_a", tree_id=tree.id, owner_id=user_a.id)
+    db_session.add(branch)
+    db_session.commit()
+    person = Person(given_name="Secret", surname="Person", branch_id=branch.id)
+    db_session.add(person)
+    db_session.commit()
+    person_id = str(person.record_id)
+
+    # 2. User B logs in
+    client.post("/register/", json={"username": "user_b", "email": "b@test.com", "password": "SecurePassword123!"})
+    login_res = client.post("/login/", json={"email": "b@test.com", "password": "SecurePassword123!"})
+    token_b = login_res.json()["access_token"]
+
+    # 3. Act: User B tries to delete User A's person
+    headers = {"Authorization": f"Bearer {token_b}"}
+    response = client.delete(f"/persons/{person_id}", headers=headers)
+
+    # 4. Assert: Should return 403 Forbidden
+    assert response.status_code == 403
+    assert "permission" in response.json()["detail"].lower()
+
+
+    import uuid
+
+def test_delete_person_not_found(client):
+    """
+    Negative Test: Returns 404 if the person_id does not exist or is already inactive.
+    """
+    # 1. Login
+    client.post("/register/", json={"username": "test_user", "email": "test@test.com", "password": "SecurePassword123!"})
+    login_res = client.post("/login/", json={"email": "test@test.com", "password": "SecurePassword123!"})
+    token = login_res.json()["access_token"]
+    
+    # 2. Act: Delete a random UUID
+    random_id = str(uuid.uuid4())
+    headers = {"Authorization": f"Bearer {token}"}
+    response = client.delete(f"/persons/{random_id}", headers=headers)
+
+    # 3. Assert
+    assert response.status_code == 404

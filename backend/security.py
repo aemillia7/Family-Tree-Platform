@@ -3,7 +3,35 @@ Security utility functions for password hashing and verification.
 Utilizes the industry-standard bcrypt algorithm.
 """
 
+import os
 import bcrypt
+import jwt
+from datetime import datetime, timedelta, timezone
+
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-super-secret-development-key")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 
+
+def create_access_token(data: dict) -> str:
+    """
+    Generates a secure JSON Web Token (JWT) with an expiration timestamp.
+    
+    Args:
+        data (dict): The payload to encode in the token (e.g., {"sub": user_id}).
+        
+    Returns:
+        str: The fully encoded JWT string.
+    """
+    to_encode = data.copy()
+    
+    # Calculate the expiration time using timezone-aware UTC datetimes
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    
+    # Generate the signed token
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    
+    return encoded_jwt
 
 def get_password_hash(password: str) -> str:
     """

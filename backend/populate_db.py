@@ -9,6 +9,7 @@ import json
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from models import Base, Person, Family, FamilyChildLink, User, Tree, Branch
+from security import get_password_hash
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:password123@postgres:5432/family_tree")
 
@@ -42,12 +43,15 @@ def import_from_json(session, filepath):
 
     # --- 1. SET UP THE REQUIRED HIERARCHY (USER -> TREE -> BRANCH) ---
     print("Setting up System User, Tree, and Branch...")
+
+    valid_password = "SecurePassword123!"
+    hashed_pw = get_password_hash(valid_password)
     
     # Create a dummy admin user (using a dummy hash for the prototype)
     admin_user = User(
         username="admin", 
         email="admin@radvila-history.com", 
-        hashed_password="dummy_hash_placeholder"
+        hashed_password=hashed_pw
     )
     session.add(admin_user)
     session.flush() # Flush generates the ID without committing
@@ -59,6 +63,8 @@ def import_from_json(session, filepath):
     master_branch = Branch(tree_id=master_tree.id, owner_id=admin_user.id, name="master")
     session.add(master_branch)
     session.flush()
+    print(f"--- ATTENTION FRONTEND DEVS ---")
+    print(f"Use this Branch ID in App.tsx: {master_branch.id}")
     
     # We will pass this ID to every genealogical record
     active_branch_id = master_branch.id 

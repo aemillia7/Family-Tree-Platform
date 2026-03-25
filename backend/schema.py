@@ -6,6 +6,14 @@ class NetworkNode(BaseModel):
     id: str
     label: str
 
+class UserLogin(BaseModel):
+    """
+    Schema for user authentication.
+    Requires email and password for login validation.
+    """
+    email: EmailStr
+    password: str
+
 class NetworkEdge(BaseModel):
     source: str
     target: str
