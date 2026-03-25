@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
-import NetworkGraph from './NetworkGraph' // Import the new component
+import NetworkGraph from './NetworkGraph'
 
 function App() {
-  // State to hold form data
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -11,10 +10,44 @@ function App() {
     gender: 'Male'
   })
   
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState('Initializing authentication...')
   const [refreshTrigger, setRefreshTrigger] = useState(0)
+  
+  // State to hold our authentication token and the target branch
+  const [authToken, setAuthToken] = useState<string | null>(null)
+  
+  // IMPORTANT: Replace this with the UUID printed by your updated populate_db.py
+  const TARGET_BRANCH_ID = "5c03cc2c-8909-49d2-97ed-2142b5b19f25" 
 
-  // Handle text input changes
+  // Auto-login on mount (for prototyping purposes)
+  useEffect(() => {
+    const performLogin = async () => {
+      try {
+        const res = await fetch('http://localhost:8000/login/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: "admin@radvila-history.com",
+            password: "SecurePassword123!"
+          })
+        });
+
+        if (!res.ok) throw new Error("Login failed");
+        
+        const data = await res.json();
+        setAuthToken(data.access_token);
+        setStatus('Ready. Logged in as Admin.');
+        
+      } catch (err) {
+        console.error("Auth Error:", err);
+        setStatus("Authentication failed. Did you run populate_db.py?");
+      }
+    };
+
+    performLogin();
+  }, []);
+
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({
       ...formData,
@@ -22,23 +55,26 @@ function App() {
     })
   }
 
-  // Handle Form Submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!authToken) {
+        setStatus("Cannot save: Not authenticated");
+        return;
+    }
+
     setStatus('Sending...')
 
     try {
-      // 1. Send POST request to your Python Backend
-      // Note: Use your VM IP address here
       const response = await fetch('http://localhost:8000/persons/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}` // Attach the JWT to the POST request
         },
         body: JSON.stringify({
           ...formData,
-          birth_year: parseInt(formData.birth_year), // Ensure it sends a Number, not String
-          branch_id: "91741732-18bd-462c-b2dd-da6cfdd14225"
+          birth_year: parseInt(formData.birth_year), 
+          branch_id: TARGET_BRANCH_ID 
         }),
       })
 
@@ -48,7 +84,6 @@ function App() {
       setStatus(`Success! Created ID: ${data.id}`)
       setRefreshTrigger(prev => prev + 1)
       
-      // Clear form
       setFormData({...formData, first_name: '', last_name: '', birth_year: ''})
       
     } catch (error) {
@@ -80,14 +115,17 @@ function App() {
             <option value="Other">Other</option>
           </select>
 
-          <button type="submit" style={{marginTop: '10px'}}>Save to Graph</button>
+          {/* Disable button if not authenticated */}
+          <button type="submit" disabled={!authToken} style={{marginTop: '10px'}}>
+             Save to Graph
+          </button>
         </form>
         
         {status && <p style={{marginTop: '20px', fontWeight: 'bold'}}>{status}</p>}
       </div>
 
-    {/* Render the Network Graph Component */}
-    <NetworkGraph refreshTrigger={refreshTrigger} />
+    {/* Pass the token down to the graph component */}
+    <NetworkGraph refreshTrigger={refreshTrigger} token={authToken} />
 
     </div>
   )

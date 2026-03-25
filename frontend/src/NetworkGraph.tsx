@@ -31,36 +31,50 @@ interface ForceGraphInstance {
 
 interface NetworkGraphProps {
     refreshTrigger: number;
+    token: string | null;
 }
 
-const NetworkGraph = ({ refreshTrigger }: NetworkGraphProps) => {
+const NetworkGraph = ({ refreshTrigger, token }: NetworkGraphProps) => {
     const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
-    // Use a ref to access the graph instance if needed
     const fgRef = useRef<ForceGraphInstance | undefined>(undefined);
 
     useEffect(() => {
-        // Fetch data from the backend
-        fetch('http://localhost:8000/api/network')
-            .then(res => res.json())
-            .then(data => {
-                // Ensure nodes and links are new arrays/objects
-                // Explicitly simple mapping
-                const nodes = data.nodes.map((node: any) => ({ 
-                    id: node.id, 
-                    label: node.label 
-                }));
-                
-                const links = data.edges.map((edge: any) => ({
-                    source: edge.source,
-                    target: edge.target,
-                    type: edge.type
-                }));
-                
-                console.log(`Loaded ${nodes.length} nodes and ${links.length} links`);
-                setGraphData({ nodes, links });
-            })
-            .catch(err => console.error("Error fetching graph data:", err));
-    }, [refreshTrigger]);
+        // Rule: Only attempt to fetch if the token is available
+        if (!token) return;
+
+        fetch('http://localhost:8000/api/network', {
+            headers: {
+                // Attach the JWT to the request headers
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("Authentication failed or network error");
+            return res.json();
+        })
+        .then(data => {
+            // Map backend NetworkResponse nodes to D3-compatible nodes
+            const nodes = data.nodes.map((node: any) => ({ 
+                id: node.id, 
+                label: node.label 
+            }));
+            
+            // Map backend NetworkResponse edges to D3-compatible links
+            const links = data.edges.map((edge: any) => ({
+                source: edge.source,
+                target: edge.target,
+                type: edge.type
+            }));
+            
+            console.log(`Loaded ${nodes.length} nodes and ${links.length} links`);
+            setGraphData({ nodes, links });
+        })
+        .catch(err => console.error("Error fetching graph data:", err));
+        
+    // Dependency array ensures the graph refreshes when a new person is added
+    // or when the authentication token changes
+    }, [refreshTrigger, token]);
 
     return (
         <div style={{ border: "1px solid #ccc", marginTop: "20px", borderRadius: "8px", overflow: "hidden" }}>
@@ -72,11 +86,9 @@ const NetworkGraph = ({ refreshTrigger }: NetworkGraphProps) => {
                 <ForceGraph2D
                     ref={fgRef}
                     graphData={graphData}
-                    // Nodes
                     nodeLabel="label"
                     width={800}
                     height={600}
-                    // Custom node paint
                     nodeCanvasObject={(node: any, ctx: any, globalScale: number) => {
                         const label = node.label || node.id;
                         const fontSize = 14/globalScale;
@@ -84,24 +96,24 @@ const NetworkGraph = ({ refreshTrigger }: NetworkGraphProps) => {
                         const textWidth = ctx.measureText(label).width;
                         const bckgDimensions = [textWidth, fontSize].map(n => n + fontSize * 0.2); 
 
-                        // Draw white background behind text
                         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
                         if (typeof node.x === 'number' && typeof node.y === 'number') {
                             ctx.fillRect(node.x - bckgDimensions[0] / 2, node.y - bckgDimensions[1] / 2, bckgDimensions[0], bckgDimensions[1]);
                             ctx.textAlign = 'center';
                             ctx.textBaseline = 'middle';
-                            ctx.fillStyle = '#000'; // Text color
+                            ctx.fillStyle = '#000'; 
                             ctx.fillText(label, node.x, node.y);
                         }
                     }}
-                    // Links - SIMPLIFIED STYLING FOR MAXIMUM VISIBILITY
-                    linkColor={() => '#000000'} // Explicit Black
+                    linkColor={() => '#000000'}
                     linkWidth={2}
-                    linkDirectionalArrowLength={5} // Longer arrows
+                    linkDirectionalArrowLength={5}
                     linkDirectionalArrowRelPos={1}
                 />
             ) : (
-                <p style={{ padding: "20px" }}>Loading graph data...</p>
+                <p style={{ padding: "20px" }}>
+                    {token ? "Loading graph data..." : "Please wait for authentication..."}
+                </p>
             )}
         </div>
     );

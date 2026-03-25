@@ -12,6 +12,7 @@ psycopg2-binary
 
 # --- Security ---
 bcrypt
+pyjwt
 
 # --- Data Science & Graph Utilities ---
 eralchemy2
