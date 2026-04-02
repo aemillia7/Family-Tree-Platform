@@ -1116,11 +1116,6 @@
       "type": "spouse"
     },
     {
-      "from": "P34",
-      "to": "P33",
-      "type": "parent"
-    },
-    {
       "from": "P39",
       "to": "P40",
       "type": "spouse"
@@ -1433,16 +1428,6 @@
     {
       "from": "P85",
       "to": "P86",
-      "type": "parent"
-    },
-    {
-      "from": "P84",
-      "to": "P87",
-      "type": "parent"
-    },
-    {
-      "from": "P85",
-      "to": "P87",
       "type": "parent"
     },
     {
@@ -1858,6 +1843,71 @@
     {
       "from": "P9",
       "to": "P143",
+      "type": "parent"
+    },
+    {
+      "from": "P19",
+      "to": "P33",
+      "type": "parent"
+    },
+    {
+      "from": "P66",
+      "to": "P120",
+      "type": "parent"
+    },
+    {
+      "from": "P67",
+      "to": "P120",
+      "type": "parent"
+    },
+    {
+      "from": "P76",
+      "to": "P114",
+      "type": "parent"
+    },
+    {
+      "from": "P78",
+      "to": "P114",
+      "type": "parent"
+    },
+    {
+      "from": "P81",
+      "to": "P112",
+      "type": "parent"
+    },
+    {
+      "from": "P82",
+      "to": "P112",
+      "type": "parent"
+    },
+    {
+      "from": "P81",
+      "to": "P113",
+      "type": "parent"
+    },
+    {
+      "from": "P82",
+      "to": "P113",
+      "type": "parent"
+    },
+    {
+      "from": "P88",
+      "to": "P111",
+      "type": "parent"
+    },
+    {
+      "from": "P107",
+      "to": "P109",
+      "type": "parent"
+    },
+    {
+      "from": "P107",
+      "to": "P110",
+      "type": "parent"
+    },
+    {
+      "from": "P83",
+      "to": "P87",
       "type": "parent"
     }
   ]

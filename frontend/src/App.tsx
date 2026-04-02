@@ -1,134 +1,232 @@
-import { useState, useEffect } from 'react'
+// Application Shell Component
+// Coordinates auth, data fetching, layout, and wires up all sub-components.
+
+import { useState, useEffect, useCallback } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
-
-function App() {
-  const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
-    birth_year: '',
-    gender: 'Male'
-  })
-  
-  const [status, setStatus] = useState('Initializing authentication...')
-  const [refreshTrigger, setRefreshTrigger] = useState(0)
-  
-  // State to hold our authentication token and the target branch
-  const [authToken, setAuthToken] = useState<string | null>(null)
-  
-  // IMPORTANT: Replace this with the UUID printed by your updated populate_db.py
-  const TARGET_BRANCH_ID = "5c03cc2c-8909-49d2-97ed-2142b5b19f25" 
-
-  // Auto-login on mount (for prototyping purposes)
-  useEffect(() => {
-    const performLogin = async () => {
-      try {
-        const res = await fetch('http://localhost:8000/login/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: "admin@radvila-history.com",
-            password: "SecurePassword123!"
-          })
-        });
-
-        if (!res.ok) throw new Error("Login failed");
-        
-        const data = await res.json();
-        setAuthToken(data.access_token);
-        setStatus('Ready. Logged in as Admin.');
-        
-      } catch (err) {
-        console.error("Auth Error:", err);
-        setStatus("Authentication failed. Did you run populate_db.py?");
-      }
-    };
-
-    performLogin();
-  }, []);
+import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
+import { login, fetchNetwork, createPerson, updatePerson } from './api'
+import type { NetworkNode, NetworkData } from './api'
+import landingBg    from './assets/background.jpg'
+import familyTreeImg from './assets/familyTree.png'
+import treeLogo from './assets/tree_logo.png'
 
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    })
-  }
+//const TARGET_BRANCH_ID = '5c03cc2c-8909-49d2-97ed-2142b5b19f25'
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!authToken) {
-        setStatus("Cannot save: Not authenticated");
-        return;
-    }
-
-    setStatus('Sending...')
-
-    try {
-      const response = await fetch('http://localhost:8000/persons/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}` // Attach the JWT to the POST request
-        },
-        body: JSON.stringify({
-          ...formData,
-          birth_year: parseInt(formData.birth_year), 
-          branch_id: TARGET_BRANCH_ID 
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to save')
-
-      const data = await response.json()
-      setStatus(`Success! Created ID: ${data.id}`)
-      setRefreshTrigger(prev => prev + 1)
-      
-      setFormData({...formData, first_name: '', last_name: '', birth_year: ''})
-      
-    } catch (error) {
-      console.error(error)
-      setStatus('Error: Could not save person.')
-    }
-  }
-
-  return (
-    <div className="container">
-      <h1>Family Tree Builder</h1>
-      <div className="card">
-        <h2>Add New Person</h2>
-        <form onSubmit={handleSubmit} style={{display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'left'}}>
-          
-          <label>First Name:</label>
-          <input name="first_name" value={formData.first_name} onChange={handleChange} required />
-          
-          <label>Last Name:</label>
-          <input name="last_name" value={formData.last_name} onChange={handleChange} required />
-          
-          <label>Birth Year:</label>
-          <input name="birth_year" type="number" value={formData.birth_year} onChange={handleChange} required />
-          
-          <label>Gender:</label>
-          <select name="gender" value={formData.gender} onChange={handleChange}>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Other">Other</option>
-          </select>
-
-          {/* Disable button if not authenticated */}
-          <button type="submit" disabled={!authToken} style={{marginTop: '10px'}}>
-             Save to Graph
-          </button>
-        </form>
-        
-        {status && <p style={{marginTop: '20px', fontWeight: 'bold'}}>{status}</p>}
-      </div>
-
-    {/* Pass the token down to the graph component */}
-    <NetworkGraph refreshTrigger={refreshTrigger} token={authToken} />
-
-    </div>
-  )
+const C = {
+    navBg:    '#122012',
+    navBorder:'#0c180c',
+    navMuted: '#80a070',
+    navActive:'#f5ead0',
+    gold:     '#c9a84c',
+    goldDark: '#9a7030',
 }
 
-export default App
+export default function App() {
+    const [authToken,   setAuthToken]   = useState<string | null>(null)
+    const [authStatus,  setAuthStatus]  = useState('Initializing authentication...')
+    const [showSplash,  setShowSplash]  = useState(true)
+    const [networkData, setNetworkData] = useState<NetworkData>({ nodes: [], edges: [] })
+    const [selectedId,  setSelectedId]  = useState<string | null>(null)
+    const [showAdd,     setShowAdd]     = useState(false)
+    const [showEdit,    setShowEdit]    = useState(false)
+
+    // ── Auth  ──────────────────────────────────────────────────────
+    useEffect(() => {
+        const performLogin = async () => {
+            try {
+                const token = await login('admin@radvila-history.com', 'SecurePassword123!')
+                setAuthToken(token)
+                setAuthStatus('Ready. Logged in as Admin.')
+            } catch (err) {
+                console.error('Auth Error:', err)
+                setAuthStatus('Authentication failed. Did you run populate_db.py?')
+            }
+        }
+        performLogin()
+    }, [])
+
+    // ── Fetch graph ────────────────────────────────────────────────
+    const loadGraph = useCallback(async () => {
+        if (!authToken) return
+        try {
+            const data = await fetchNetwork(authToken)
+            setNetworkData(data)
+        } catch (err) {
+            console.error('Failed to fetch network:', err)
+        }
+    }, [authToken])
+
+    useEffect(() => { loadGraph() }, [loadGraph])
+
+    // ── Add person ─────────────────────────────────────────────────
+    const handleAddPerson = async (payload: {
+        first_name: string; last_name: string
+        birth_year: number | null; gender: string; branch_id: string
+    }) => {
+        if (!authToken) throw new Error('Not authenticated')
+        await createPerson(payload, authToken)
+        await loadGraph()
+    }
+
+    // ── Edit person ────────────────────────────────────────────────
+    const handleEditPerson = async (payload: {
+        first_name: string; last_name: string
+        birth_year: number | null; gender: string
+    }) => {
+        if (!authToken || !selectedId) throw new Error('Not authenticated')
+        await updatePerson(selectedId, payload, authToken)
+        await loadGraph()
+    }
+
+    const selectedNode = networkData.nodes.find(n => n.id === selectedId) ?? null
+
+    // ── Splash screen ────────────────────────────────────────────────────
+    if (showSplash) {
+        return (
+            <div className="splash-screen" style={{ backgroundImage: `url(${landingBg})` }}>
+                <div className="top-nav">
+                    <a href="#about" className="top-nav-link">About</a>
+                    <a href="#guide" className="top-nav-link">Guide</a>
+                    <button className="top-signup-button">Sign Up</button>
+                </div>
+                <div className="splash-content">
+                    <div className="splash-left">
+                        <h1 className="splash-title">
+                            Family means no one gets left behind or forgotten...
+                        </h1>
+                        <p className="splash-subtitle">
+                            Discover, build, and explore your family history in one place.
+                        </p>
+                        <button className="start-tree-button" onClick={() => setShowSplash(false)}>
+                            Start Your Tree
+                        </button>
+                    </div>
+                    <div className="splash-right">
+                        <div className="tree-wrap">
+                            <div className="tree-glow" />
+                            <img src={familyTreeImg} alt="Family tree" className="splash-tree-image" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+    // ── Main app ───────────────────────────────────────────────────
+    return (
+        <div style={{
+            position: 'fixed', inset: 0,
+            display: 'flex', flexDirection: 'column',
+            fontFamily: 'Georgia, serif',
+        }}>
+            {/* NAVBAR */}
+            <div style={{
+                background: C.navBg, flexShrink: 0,
+                padding: '0 28px', height: 64,
+                display: 'flex', alignItems: 'center', gap: 28,
+                borderBottom: `2px solid ${C.navBorder}`,
+                boxShadow: '0 3px 14px rgba(0,0,0,0.5)', zIndex: 20,
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginRight: 20 }}>
+                    <div style={{
+                        width: 40, height: 40, borderRadius: 8, overflow: 'hidden',
+                        border: `1px solid ${C.gold}`,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        background: C.goldDark,
+                    }}>
+                        {
+                            <img src={treeLogo} style={{width:'100%',height:'100%',objectFit:'cover'}} />
+                            }
+                        
+                    </div>
+                    <div style={{
+                        fontWeight: 700, fontSize: 17, color: C.navActive,
+                        display: 'flex', alignItems: 'center',
+                    }}>
+                        Ancestral Heritage
+                    </div>
+                </div>
+
+                <button style={{
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    color: C.navActive, fontSize: 14, fontWeight: 600,
+                    borderBottom: `2px solid ${C.gold}`,
+                    padding: '20px 6px', fontFamily: 'Georgia, serif',
+                }}>Tree</button>
+
+                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
+                    {!authToken && (
+                        <div style={{ fontSize: 12, color: '#c8a060', fontStyle: 'italic' }}>
+                            {authStatus}
+                        </div>
+                    )}
+                    {/* Search */}
+                    <div style={{
+                        display: 'flex', alignItems: 'center', gap: 8,
+                        background: 'rgba(0,0,0,0.3)', borderRadius: 20, padding: '6px 16px',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                    }}>
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+                            stroke={C.navMuted} strokeWidth="1.6" strokeLinecap="round">
+                            <circle cx="5.5" cy="5.5" r="4" />
+                            <line x1="9" y1="9" x2="13" y2="13" />
+                        </svg>
+                        <span style={{ fontSize: 13, color: C.navMuted }}>Search ancestors…</span>
+                    </div>
+                    <span style={{ fontSize: 21, color: C.navMuted, cursor: 'pointer' }}>⚙️</span>
+                    <div style={{
+                        width: 36, height: 36, borderRadius: '50%',
+                        background: C.goldDark, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: 15, fontWeight: 700, color: '#fff', cursor: 'pointer',
+                    }}>A</div>
+                </div>
+            </div>
+
+            {/* Body */}
+            <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+
+                {/* Person sidebar — only when a node is selected */}
+                {selectedNode && !showAdd && !showEdit && (
+                    <PersonSidebar
+                        node={selectedNode}
+                        onClose={() => setSelectedId(null)}
+                        onAddMember={() => setShowAdd(true)}
+                        onEdit={() => setShowEdit(true)}
+                    />
+                )}
+
+                {/* Graph canvas — treeUI */}
+                <NetworkGraph
+                    nodes={networkData.nodes}
+                    edges={networkData.edges}
+                    selectedId={selectedId}
+                    onNodeSelect={id => {
+                        setSelectedId(id)
+                        if (!id) { setShowAdd(false); setShowEdit(false) }
+                    }}
+                    onPlusClick={id => { setSelectedId(id); setShowAdd(true) }}
+                />
+            </div>
+
+            {/* Add Member popup */}
+            {showAdd && (
+                <AddMemberPopup
+                    anchorNode={selectedNode}
+                    onSubmit={handleAddPerson}
+                    onClose={() => setShowAdd(false)}
+                />
+            )}
+
+            {/* Edit Person popup */}
+            {showEdit && selectedNode && (
+                <EditPersonPopup
+                    node={selectedNode}
+                    onSubmit={handleEditPerson}
+                    onClose={() => setShowEdit(false)}
+                />
+            )}
+        </div>
+    )
+}
