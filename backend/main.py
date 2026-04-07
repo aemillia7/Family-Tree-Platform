@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from database import engine, get_db
 from models import Base
-from routers import auth, persons, network
+from routers import auth, persons, network, workspace
 from fastapi import Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -43,6 +43,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(persons.router)
 app.include_router(network.router)
+app.include_router(workspace.router)
 
 @app.get("/", tags=["health"])
 def read_root():

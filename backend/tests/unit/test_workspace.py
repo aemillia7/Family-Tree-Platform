@@ -1,0 +1,116 @@
+from models import User, Tree, Branch, TreePermission
+import uuid
+
+def _get_auth_headers(client, user_payload):
+    """Helper to register and login a user, returning auth headers and the user email."""
+    client.post("/register/", json=user_payload)
+    login_response = client.post("/login/", json={
+        "email": user_payload["email"],
+        "password": user_payload["password"]
+    })
+    token = login_response.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+def test_get_user_trees(client, db_session):
+    """
+    Verify GET /api/trees returns only the trees the authenticated user has permissions for.
+    """
+    # Create two users
+    user_payload_1 = {"username": "user1", "email": "user1@example.com", "password": "SecurePassword123!"}
+    headers_1 = _get_auth_headers(client, user_payload_1)
+    user_1 = db_session.query(User).filter(User.email == "user1@example.com").first()
+
+    user_payload_2 = {"username": "user2", "email": "user2@example.com", "password": "SecurePassword123!"}
+    headers_2 = _get_auth_headers(client, user_payload_2)
+    user_2 = db_session.query(User).filter(User.email == "user2@example.com").first()
+
+    # Create trees
+    tree_1 = Tree(name="Tree 1", description="User 1 Tree")
+    tree_2 = Tree(name="Tree 2", description="User 2 Tree")
+    db_session.add_all([tree_1, tree_2])
+    db_session.commit()
+
+    # Assign permissions
+    perm_1 = TreePermission(user_id=user_1.id, tree_id=tree_1.id, role="OWNER")
+    perm_2 = TreePermission(user_id=user_2.id, tree_id=tree_2.id, role="OWNER")
+    db_session.add_all([perm_1, perm_2])
+    db_session.commit()
+
+    # Act
+    res_1 = client.get("/api/trees", headers=headers_1)
+    res_2 = client.get("/api/trees", headers=headers_2)
+
+    # Assert
+    assert res_1.status_code == 200
+    data_1 = res_1.json()
+    assert len(data_1) == 1
+    assert data_1[0]["id"] == str(tree_1.id)
+    assert data_1[0]["name"] == "Tree 1"
+
+    assert res_2.status_code == 200
+    data_2 = res_2.json()
+    assert len(data_2) == 1
+    assert data_2[0]["id"] == str(tree_2.id)
+
+def test_get_tree_branches_no_permission(client, db_session):
+    """
+    Confirm GET /api/trees/{tree_id}/branches returns a 403 or empty list 
+    if the user lacks permissions for that tree.
+    """
+    user_payload = {"username": "noperm_user", "email": "noperm@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, user_payload)
+    
+    # Create a tree without assigning permission to this user
+    tree = Tree(name="Restricted Tree")
+    db_session.add(tree)
+    db_session.commit()
+
+    # Try to access its branches
+    res = client.get(f"/api/trees/{tree.id}/branches", headers=headers)
+    
+    # It should return 403 FORBIDDEN based on our router logic
+    assert res.status_code == 403
+    assert "access to this tree" in res.json()["detail"]
+
+def test_get_nested_workspaces(client, db_session):
+    """
+    Ensure the nested GET /api/workspaces correctly maps the hierarchy.
+    """
+    user_payload = {"username": "ws_user", "email": "ws@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, user_payload)
+    user = db_session.query(User).filter(User.email == "ws@example.com").first()
+
+    # Create a tree
+    tree = Tree(name="Nested Tree")
+    db_session.add(tree)
+    db_session.commit()
+
+    # Give permission
+    perm = TreePermission(user_id=user.id, tree_id=tree.id, role="OWNER")
+    db_session.add(perm)
+    db_session.commit()
+
+    # Create branches
+    branch_1 = Branch(name="master", tree_id=tree.id, owner_id=user.id)
+    branch_2 = Branch(name="feature-branch", tree_id=tree.id, owner_id=user.id)
+    db_session.add_all([branch_1, branch_2])
+    db_session.commit()
+
+    # Act
+    res = client.get("/api/workspaces", headers=headers)
+
+    # Assert
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 1
+    
+    workspace = data[0]
+    assert workspace["id"] == str(tree.id)
+    assert workspace["name"] == "Nested Tree"
+    
+    branches = workspace["branches"]
+    assert len(branches) == 2
+    
+    branch_names = [b["name"] for b in branches]
+    assert "master" in branch_names
+    assert "feature-branch" in branch_names
