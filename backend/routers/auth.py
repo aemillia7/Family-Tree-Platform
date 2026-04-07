@@ -4,6 +4,9 @@ import crud
 from database import get_db
 from schema import UserLogin, UserCreate
 from security import verify_password, create_access_token, get_password_hash
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["auth"])
 
@@ -39,7 +42,8 @@ def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
     try:
         new_user = crud.create_user(db, user_data, hashed_pw)
         return {"status": "success", "user_id": str(new_user.id)}
-    except Exception:
+    except Exception as e:
+        logger.error(f"Failed to register user (email={user_data.email}): {e}", exc_info=True)
         db.rollback()
         raise HTTPException(
             status_code=400, 

@@ -5,6 +5,9 @@ from database import get_db
 from schema import PersonCreate
 from models import User
 from security import get_current_user
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/persons", tags=["persons"])
 
@@ -20,6 +23,7 @@ def create_person(
         full_name = f"{new_person.given_name} {new_person.surname}"
         return {"status": "success", "id": str(new_person.record_id), "name": full_name}
     except Exception as e:
+        logger.error(f"Failed to create person: {e}", exc_info=True)
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -55,5 +59,6 @@ def delete_person(
         crud.soft_delete_person(db, person)
         return {"status": "success", "message": f"Person {person_id} has been deactivated."}
     except Exception as e:
+        logger.error(f"Failed to deactivate person (id={person_id}): {e}", exc_info=True)
         db.rollback()
         raise HTTPException(status_code=500, detail="Failed to deactivate the record.")

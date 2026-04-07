@@ -8,6 +8,12 @@ from fastapi import Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from logger import setup_logging
+import logging
+
+setup_logging()
+logger = logging.getLogger(__name__)
+
 # Initialize database tables 
 # (Note: For production, using Alembic for migrations is the recommended best practice)
 Base.metadata.create_all(bind=engine)

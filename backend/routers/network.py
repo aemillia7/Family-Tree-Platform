@@ -5,6 +5,9 @@ from database import get_db
 from schema import NetworkResponse, NetworkNode, NetworkEdge
 from models import User
 from security import get_current_user
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/network", tags=["network"])
 
@@ -54,4 +57,5 @@ def get_network_graph(
             edges=edges_list
         )
     except Exception as e:
+        logger.error(f"Failed to get network graph: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

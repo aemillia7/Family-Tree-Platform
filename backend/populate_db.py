@@ -10,6 +10,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from models import Base, Person, Family, FamilyChildLink, User, Tree, Branch
 from security import get_password_hash
+import logging
+from logger import setup_logging
+
+setup_logging()
+logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:password123@postgres:5432/family_tree")
 
@@ -18,10 +23,10 @@ def get_db_session():
         engine = create_engine(DATABASE_URL)
         SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
         Base.metadata.create_all(bind=engine)
-        print(f"Successfully connected to PostgreSQL at {DATABASE_URL}")
+        logger.info(f"Successfully connected to PostgreSQL at {DATABASE_URL}")
         return SessionLocal()
     except Exception as e:
-        print(f"Failed to connect to PostgreSQL: {e}")
+        logger.error(f"Failed to connect to PostgreSQL: {e}", exc_info=True)
         return None
 
 def clear_database(session):
@@ -35,14 +40,14 @@ def clear_database(session):
     session.query(Tree).delete()
     session.query(User).delete()
     session.commit()
-    print("Database cleared.")
+    logger.info("Database cleared.")
 
 def import_from_json(session, filepath):
     with open(filepath, 'r', encoding='utf-8') as f:
         data = json.load(f)
 
     # --- 1. SET UP THE REQUIRED HIERARCHY (USER -> TREE -> BRANCH) ---
-    print("Setting up System User, Tree, and Branch...")
+    logger.info("Setting up System User, Tree, and Branch...")
 
     valid_password = "SecurePassword123!"
     hashed_pw = get_password_hash(valid_password)
@@ -63,15 +68,15 @@ def import_from_json(session, filepath):
     master_branch = Branch(tree_id=master_tree.id, owner_id=admin_user.id, name="master")
     session.add(master_branch)
     session.flush()
-    print(f"--- ATTENTION FRONTEND DEVS ---")
-    print(f"Use this Branch ID in App.tsx: {master_branch.id}")
+    logger.info(f"--- ATTENTION FRONTEND DEVS ---")
+    logger.info(f"Use this Branch ID in App.tsx: {master_branch.id}")
     
     # We will pass this ID to every genealogical record
     active_branch_id = master_branch.id 
 
     # --- 2. IMPORT PERSONS ---
     uuid_map = {}
-    print("Importing Persons...")
+    logger.info("Importing Persons...")
     
     for node in data["nodes"]:
         name_parts = node["name"].split(" ", 1)
@@ -90,7 +95,7 @@ def import_from_json(session, filepath):
 
     # --- 3. IMPORT FAMILIES (Marriages) ---
     family_map = {} 
-    print("Importing Marriages...")
+    logger.info("Importing Marriages...")
     
     for edge in data["edges"]:
         if edge["type"] == "spouse":
@@ -110,7 +115,7 @@ def import_from_json(session, filepath):
                 family_map[parent_key] = fam.record_id
 
     # --- 4. IMPORT CHILDREN ---
-    print("Importing Parent-Child links...")
+    logger.info("Importing Parent-Child links...")
     child_parents = {}
     
     for edge in data["edges"]:
@@ -165,7 +170,7 @@ def import_from_json(session, filepath):
 
     # Finally, write everything to the database
     session.commit()
-    print("Successfully imported all nodes and edges into PostgreSQL!")
+    logger.info("Successfully imported all nodes and edges into PostgreSQL!")
 
 if __name__ == "__main__":
     db_session = get_db_session()
@@ -176,6 +181,6 @@ if __name__ == "__main__":
             import_from_json(db_session, "radvila_family.json")
         except Exception as e:
             db_session.rollback()
-            print(f"An error occurred: {e}")
+            logger.error(f"An error occurred: {e}", exc_info=True)
         finally:
             db_session.close()
