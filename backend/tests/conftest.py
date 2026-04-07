@@ -11,7 +11,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy_utils import database_exists, create_database
 
-from main import app, get_db
+from main import app
+from database import get_db 
 from models import Base
 
 # Define the test database URL. We append '_test' to isolate it from development data.
