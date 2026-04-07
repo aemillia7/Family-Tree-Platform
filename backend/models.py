@@ -210,11 +210,7 @@ class Event(VersionedMixin, Base):
 
 
 if __name__ == '__main__':
-    try:
-        from eralchemy2 import render_er
-        render_er(Base, 'family_tree_schema.png')
-        logger.info("Schema successfully generated as 'family_tree_schema.png'")
-    except ImportError:
-        logger.warning("Error: eralchemy2 is not installed. Run 'pip install eralchemy2' to use this feature.")
-    except Exception as e:
-        logger.error(f"An error occurred while generating schema: {e}", exc_info=True)
+    from eralchemy2 import render_er
+    render_er(Base, 'family_tree_schema.png')
+    logger.info("Schema successfully generated as 'family_tree_schema.png'")
+   

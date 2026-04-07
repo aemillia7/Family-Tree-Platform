@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
-from models import Person, Family, FamilyChildLink, User, Branch, TreePermission
+from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
 from schema import PersonCreate, UserCreate
 
 # --- User & Auth ---
@@ -88,3 +88,23 @@ def get_tree_permission(db: Session, tree_id: str, user_id: str):
         TreePermission.tree_id == tree_id,
         TreePermission.user_id == user_id
     ).first()
+
+# --- Workspace Hierarchy ---
+
+def get_user_trees(db: Session, user_id: str) -> list[Tree]:
+    """
+    Fetch all trees where the user has defined permissions (e.g., OWNER, EDITOR, VIEWER).
+    Joins the Tree and TreePermission tables to find allowed records.
+    """
+    return db.query(Tree).join(TreePermission).filter(
+        TreePermission.user_id == user_id
+    ).all()
+
+def get_branches_by_tree(db: Session, tree_id: str) -> list[Branch]:
+    """
+    Fetch all branches associated with a specific master tree.
+    Returns all branches mapped to this tree's ID.
+    """
+    return db.query(Branch).filter(
+        Branch.tree_id == tree_id
+    ).all()

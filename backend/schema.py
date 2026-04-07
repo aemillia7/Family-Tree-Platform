@@ -1,5 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import List
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from typing import List, Optional
+from uuid import UUID
 
 # --- Pydantic Models for Response Structure ---
 class NetworkNode(BaseModel):
@@ -39,3 +40,35 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8)
 
+# --- Workspace & Hierarchy Models ---
+
+class BranchRead(BaseModel):
+    """
+    Schema representing a specific branch or workspace.
+    Provides details about the branch's ID, its associated tree, name, and merge status.
+    """
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    tree_id: UUID
+    name: str
+    is_merged: bool
+
+
+class TreeRead(BaseModel):
+    """
+    Schema representing a core family tree.
+    Provides the master tree ID, its name, and an optional description.
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    description: Optional[str] = None
+
+
+class WorkspaceRead(TreeRead):
+    """
+    Nested schema representing a complete workspace hierarchy.
+    Combines the master Tree details with a list of all its associated Branches.
+    """
+    branches: List[BranchRead] = []
