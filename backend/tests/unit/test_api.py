@@ -1,4 +1,3 @@
-from main import register_user
 from models import User, Tree, Branch, Person, Family
 import uuid
 
@@ -195,14 +194,14 @@ def test_read_root(client):
     # Assert
     assert response.status_code == 200
     assert response.json() == {
-        "System": "Family Tree Graph Platform", 
-        "Database": "PostgreSQL"
-    }
+            "System": "Family Tree Graph Platform", 
+            "Database": "PostgreSQL", 
+            "Status": "Healthy"
+        }
 
 def test_db_connection_api(client):
     """
-    Test the /db-test endpoint to verify the API can successfully 
-    execute a raw SQL query against PostgreSQL.
+    Verifies that the /db-test endpoint correctly reports a successful DB connection.
     """
     # Act
     response = client.get("/db-test")
@@ -211,7 +210,8 @@ def test_db_connection_api(client):
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "success"
-    assert "Connected" in data["message"]
+    # Ensure this matches the exact message in main.py
+    assert data["message"] == "Connected to PostgreSQL Database!"
 
 
 def test_register_user_duplicate_email(client):

@@ -1,5 +1,5 @@
 """
-Security utility functions for password hashing and verification.
+Security utility functions for password hashing, JWT creation, and dependency injection.
 Utilizes the industry-standard bcrypt algorithm.
 """
 
@@ -7,10 +7,20 @@ import os
 import bcrypt
 import jwt
 from datetime import datetime, timedelta, timezone
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
+# Import database dependency and User model for token validation
+from database import get_db
+from models import User
 
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-super-secret-development-key")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 
+ACCESS_TOKEN_EXPIRE_MINUTES = 60
+
+# This tells FastAPI to look for an 'Authorization' header containing 'Bearer <token>'
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 def create_access_token(data: dict) -> str:
     """
@@ -43,14 +53,10 @@ def get_password_hash(password: str) -> str:
     Returns:
         str: The hashed password string safe for database storage.
     """
-    # Convert the string to bytes, which bcrypt requires
     pwd_bytes = password.encode('utf-8')
-    
-    # Generate a secure random salt and hash the password
     salt = bcrypt.gensalt()
     hashed_password = bcrypt.hashpw(pwd_bytes, salt)
     
-    # Decode back to a string so it can be stored in PostgreSQL
     return hashed_password.decode('utf-8')
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -67,6 +73,35 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     password_byte_enc = plain_password.encode('utf-8')
     hashed_password_byte_enc = hashed_password.encode('utf-8')
     
-    # bcrypt automatically extracts the salt from the stored hash 
-    # to accurately compare the input
     return bcrypt.checkpw(password_byte_enc, hashed_password_byte_enc)
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    """
+    Validates the provided JWT token and retrieves the authenticated user from the database.
+    If the token is missing, expired, or invalid, it automatically rejects the request.
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    
+    try:
+        # Decode the token using the same secret key and algorithm
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        
+        # Extract the user_id ("sub") we encoded during login
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise credentials_exception
+            
+    except jwt.PyJWTError:
+        # Catch expired tokens or manipulated tokens
+        raise credentials_exception
+        
+    # Look up the user in the database
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise credentials_exception
+        
+    return user
