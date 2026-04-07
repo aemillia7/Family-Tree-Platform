@@ -10,6 +10,9 @@ from sqlalchemy import Column, String, DateTime, Boolean, ForeignKey, Numeric, E
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import declarative_base, relationship, declared_attr
 from sqlalchemy.schema import Index
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Initialize the declarative base
 Base = declarative_base()
@@ -210,8 +213,8 @@ if __name__ == '__main__':
     try:
         from eralchemy2 import render_er
         render_er(Base, 'family_tree_schema.png')
-        print("Schema successfully generated as 'family_tree_schema.png'")
+        logger.info("Schema successfully generated as 'family_tree_schema.png'")
     except ImportError:
-        print("Error: eralchemy2 is not installed. Run 'pip install eralchemy2' to use this feature.")
+        logger.warning("Error: eralchemy2 is not installed. Run 'pip install eralchemy2' to use this feature.")
     except Exception as e:
-        print(f"An error occurred while generating schema: {e}")
+        logger.error(f"An error occurred while generating schema: {e}", exc_info=True)
