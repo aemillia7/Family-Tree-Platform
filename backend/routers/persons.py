@@ -2,10 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 import crud
 from database import get_db
-from schema import PersonCreate
+from schema import PersonCreate, RelativeCreate
 from models import User
 from security import get_current_user
 import logging
+from services import relatives_service
+from dependencies import verify_branch_permission
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +28,32 @@ def create_person(
         logger.error(f"Failed to create person: {e}", exc_info=True)
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
+
+# routers/persons.py
+@router.post("/{target_id}/relatives", status_code=status.HTTP_201_CREATED)
+def create_relative(
+    target_id: str,
+    relative_data: RelativeCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Creates a new person and immediately links them to a target person
+    in a single transactional workflow based on relationship intent.
+    """
+    # 1. Centralized permission check
+    verify_branch_permission(db, str(relative_data.branch_id), current_user)
+        
+    # 2. Execute business logic
+    try:
+        new_person = relatives_service.process_new_relative(db, target_id, relative_data)
+        full_name = f"{new_person.given_name} {new_person.surname}"
+        return {"status": "success", "id": str(new_person.record_id), "name": full_name}
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        logger.error(f"Failed to create relative logic: {e}", exc_info=True)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Transaction failed.")
 
 @router.delete("/{person_id}", status_code=status.HTTP_200_OK)
 def delete_person(

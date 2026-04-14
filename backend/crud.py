@@ -1,7 +1,10 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 from datetime import datetime, timezone
+import uuid
+from fastapi import HTTPException
 from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
-from schema import PersonCreate, UserCreate
+from schema import PersonCreate, UserCreate, RelativeCreate
 
 # --- User & Auth ---
 
@@ -56,6 +59,53 @@ def soft_delete_person(db: Session, person: Person):
     db.commit()
     return person
 
+def create_person_record(db: Session, first_name: str, last_name: str, gender: str, birth_year: int, branch_id: uuid.UUID) -> Person:
+    """Create a new person record without committing the transaction."""
+    new_person = Person(
+        given_name=first_name,
+        surname=last_name,
+        gender=gender,
+        branch_id=branch_id,
+        json_data={"birth_year": birth_year}
+    )
+    db.add(new_person)
+    db.flush()
+    return new_person
+
+def create_family_record(db: Session, branch_id: uuid.UUID, partner1_id: uuid.UUID, partner2_id: uuid.UUID = None) -> Family:
+    """Create a new family record linking one or two partners."""
+    new_family = Family(
+        partner1_id=partner1_id,
+        partner2_id=partner2_id,
+        branch_id=branch_id
+    )
+    db.add(new_family)
+    db.flush()
+    return new_family
+
+def create_family_child_link(db: Session, branch_id: uuid.UUID, family_id: uuid.UUID, child_person_id: uuid.UUID, relationship_type: str) -> FamilyChildLink:
+    """Create a new link binding a child to a specific family unit."""
+    link = FamilyChildLink(
+        family_id=family_id,
+        child_person_id=child_person_id,
+        relationship_type=relationship_type,
+        branch_id=branch_id
+    )
+    db.add(link)
+    db.flush()
+    return link
+
+def get_families_by_person(db: Session, person_id: uuid.UUID) -> list[Family]:
+    """Retrieve all families where the given person is a partner."""
+    return db.query(Family).filter(
+        or_(Family.partner1_id == person_id, Family.partner2_id == person_id)
+    ).all()
+
+def get_child_links_by_person(db: Session, person_id: uuid.UUID) -> list[FamilyChildLink]:
+    """Retrieve all links where the given person is registered as a child."""
+    return db.query(FamilyChildLink).filter(
+        FamilyChildLink.child_person_id == person_id
+    ).all()
 
 # --- Network Graph ---
 
@@ -108,3 +158,7 @@ def get_branches_by_tree(db: Session, tree_id: str) -> list[Branch]:
     return db.query(Branch).filter(
         Branch.tree_id == tree_id
     ).all()
+
+def get_families_by_ids(db: Session, family_ids: list[uuid.UUID]) -> list[Family]:
+    """Retrieve multiple family records matching a provided list of IDs."""
+    return db.query(Family).filter(Family.record_id.in_(family_ids)).all()

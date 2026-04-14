@@ -1,0 +1,1 @@
+from .relatives_service import process_new_relative
