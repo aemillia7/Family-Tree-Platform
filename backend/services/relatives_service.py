@@ -1,0 +1,162 @@
+import uuid
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
+from schema import RelativeCreate
+from models import Person, Family
+import crud
+import logging
+
+logger = logging.getLogger(__name__)
+
+def _handle_spouse_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+    """Business logic to properly configure an internal partner-to-partner record."""
+    crud.create_family_record(
+        db=db,
+        branch_id=branch_uuid,
+        partner1_id=target_uuid,
+        partner2_id=new_uuid
+    )
+
+def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+    """Business logic defining how to allocate new children mapping to the target's respective single or dual-parent family."""
+    families = crud.get_families_by_person(db, target_uuid)
+    
+    target_family = None
+    if not families:
+        target_family = crud.create_family_record(
+            db=db,
+            branch_id=branch_uuid,
+            partner1_id=target_uuid
+        )
+    elif len(families) == 1:
+        target_family = families[0]
+    else:
+        if not relative_data.coparent_id:
+            raise ValueError("Target has multiple families. coparent_id is required.")
+        
+        coparent_uuid = uuid.UUID(relative_data.coparent_id)
+        target_family = next(
+            (f for f in families if f.partner1_id == coparent_uuid or f.partner2_id == coparent_uuid),
+            None
+        )
+        if not target_family:
+            raise ValueError(f"Family not found for coparent_id {relative_data.coparent_id}")
+            
+    crud.create_family_child_link(
+        db=db,
+        branch_id=branch_uuid,
+        family_id=target_family.record_id,
+        child_person_id=new_uuid,
+        relationship_type=relative_data.child_type
+    )
+
+def _handle_parent_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+    """Business logic defining inverse parent setup by creating a new family wrapper where new_person raises target."""
+    new_family = crud.create_family_record(
+        db=db,
+        branch_id=branch_uuid,
+        partner1_id=new_uuid
+    )
+    crud.create_family_child_link(
+        db=db,
+        branch_id=branch_uuid,
+        family_id=new_family.record_id,
+        child_person_id=target_uuid,
+        relationship_type='Biological'
+    )
+
+def _handle_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+    """Logic tracking sibling alignment demanding target origin links exist prior to assignment."""
+    links = crud.get_child_links_by_person(db, target_uuid)
+    if not links:
+        raise ValueError("Parents must be defined before adding siblings")
+    
+    target_family_id = links[0].family_id
+    crud.create_family_child_link(
+        db=db,
+        branch_id=branch_uuid,
+        family_id=target_family_id,
+        child_person_id=new_uuid,
+        relationship_type=relative_data.child_type
+    )
+
+def _handle_half_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+    """Logic separating half-siblings defining distinct unique Families under one unified shared parent."""
+    if not relative_data.shared_parent_id:
+        raise ValueError("shared_parent_id is required for half sibling")
+    
+    shared_parent_uuid = uuid.UUID(relative_data.shared_parent_id)
+    
+    # Verify target is a child of the specified shared parent
+    links = crud.get_child_links_by_person(db, target_uuid)
+    family_ids = [l.family_id for l in links]
+    
+    if not family_ids:
+        raise ValueError("Target has no defined families")
+        
+    parent_families = crud.get_families_by_ids(db, family_ids)
+    is_child = any(f.partner1_id == shared_parent_uuid or f.partner2_id == shared_parent_uuid for f in parent_families)
+    
+    if not is_child:
+        raise ValueError("Target is not a child of the specified shared parent")
+        
+    new_family = crud.create_family_record(
+        db=db,
+        branch_id=branch_uuid,
+        partner1_id=shared_parent_uuid
+    )
+    
+    crud.create_family_child_link(
+        db=db,
+        branch_id=branch_uuid,
+        family_id=new_family.record_id,
+        child_person_id=new_uuid,
+        relationship_type=relative_data.child_type
+    )
+
+def process_new_relative(db: Session, target_id: str, relative_data: RelativeCreate) -> Person:
+    """
+    Main orchestrator for wrapping creation business logic dynamically responding 
+    to precise tree relationship definitions effectively mapped within single transactions.
+    """
+    target = crud.get_active_person(db, target_id)
+    if not target:
+        raise ValueError(f"Target person with id {target_id} not found or inactive")
+        
+    try:
+        branch_uuid = uuid.UUID(relative_data.branch_id)
+        target_uuid = target.record_id
+        
+        # Leverage generalized atomic DB access creation
+        new_person = crud.create_person_record(
+            db=db,
+            first_name=relative_data.first_name,
+            last_name=relative_data.last_name,
+            gender=relative_data.gender,
+            birth_year=relative_data.birth_year,
+            branch_id=branch_uuid
+        )
+        
+        new_uuid = new_person.record_id
+        
+        if relative_data.relationship == 'spouse':
+            _handle_spouse_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            
+        elif relative_data.relationship == 'child':
+            _handle_child_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            
+        elif relative_data.relationship == 'parent':
+            _handle_parent_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            
+        elif relative_data.relationship == 'sibling':
+            _handle_sibling_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            
+        elif relative_data.relationship == 'half_sibling':
+            _handle_half_sibling_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+
+        db.commit()
+        return new_person
+
+    except Exception:
+        db.rollback()
+        raise

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from typing import List, Optional
+from typing import List, Optional, Literal
 from uuid import UUID
 
 # --- Pydantic Models for Response Structure ---
@@ -30,6 +30,17 @@ class PersonCreate(BaseModel):
     birth_year: int
     gender: str
     branch_id: str
+
+class RelativeCreate(BaseModel):
+    first_name: str
+    last_name: str
+    birth_year: int
+    gender: str
+    branch_id: str
+    relationship: Literal['spouse', 'child', 'parent', 'sibling', 'half_sibling']
+    shared_parent_id: Optional[str] = None
+    coparent_id: Optional[str] = None
+    child_type: Literal['Biological', 'Adopted', 'Stepchild', 'Foster'] = 'Biological'
 
 class UserCreate(BaseModel):
     """
