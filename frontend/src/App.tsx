@@ -5,14 +5,13 @@ import { useState, useEffect, useCallback } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
 import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
-import { login, fetchNetwork, createPerson, updatePerson } from './api'
-import type { NetworkNode, NetworkData } from './api'
+import { login, register, fetchNetwork, createPerson, updatePerson } from './api'
+import type { NetworkData } from './api'
+import LoginPage from './LoginPage'
 import landingBg    from './assets/background.jpg'
 import familyTreeImg from './assets/familyTree.png'
 import treeLogo from './assets/tree_logo.png'
 
-
-//const TARGET_BRANCH_ID = '5c03cc2c-8909-49d2-97ed-2142b5b19f25'
 
 const C = {
     navBg:    '#122012',
@@ -25,27 +24,24 @@ const C = {
 
 export default function App() {
     const [authToken,   setAuthToken]   = useState<string | null>(null)
-    const [authStatus,  setAuthStatus]  = useState('Initializing authentication...')
     const [showSplash,  setShowSplash]  = useState(true)
     const [networkData, setNetworkData] = useState<NetworkData>({ nodes: [], edges: [] })
     const [selectedId,  setSelectedId]  = useState<string | null>(null)
     const [showAdd,     setShowAdd]     = useState(false)
     const [showEdit,    setShowEdit]    = useState(false)
 
-    // ── Auth  ──────────────────────────────────────────────────────
-    useEffect(() => {
-        const performLogin = async () => {
-            try {
-                const token = await login('admin@radvila-history.com', 'SecurePassword123!')
-                setAuthToken(token)
-                setAuthStatus('Ready. Logged in as Admin.')
-            } catch (err) {
-                console.error('Auth Error:', err)
-                setAuthStatus('Authentication failed. Did you run populate_db.py?')
-            }
-        }
-        performLogin()
-    }, [])
+    // ── Login ──────────────────────────────────────────────────────
+    const handleLogin = async (email: string, password: string) => {
+        const token = await login(email, password)
+        setAuthToken(token)
+    }
+
+    // ── Register then auto-login ───────────────────────────────────
+    const handleRegister = async (username: string, email: string, password: string) => {
+        await register(username, email, password)
+        const token = await login(email, password)
+        setAuthToken(token)
+    }
 
     // ── Fetch graph ────────────────────────────────────────────────
     const loadGraph = useCallback(async () => {
@@ -82,7 +78,7 @@ export default function App() {
 
     const selectedNode = networkData.nodes.find(n => n.id === selectedId) ?? null
 
-    // ── Splash screen ────────────────────────────────────────────────────
+    // ── Splash screen ──────────────────────────────────────────────
     if (showSplash) {
         return (
             <div className="splash-screen" style={{ backgroundImage: `url(${landingBg})` }}>
@@ -114,6 +110,17 @@ export default function App() {
         )
     }
 
+    // ── Login / Sign up page ───────────────────────────────────────
+    if (!authToken) {
+        return (
+            <LoginPage
+                onLogin={handleLogin}
+                onRegister={handleRegister}
+                onBack={() => setShowSplash(true)}
+            />
+        )
+    }
+
     // ── Main app ───────────────────────────────────────────────────
     return (
         <div style={{
@@ -138,8 +145,7 @@ export default function App() {
                     }}>
                         {
                             <img src={treeLogo} style={{width:'100%',height:'100%',objectFit:'cover'}} />
-                            }
-                        
+                        }
                     </div>
                     <div style={{
                         fontWeight: 700, fontSize: 17, color: C.navActive,
@@ -157,11 +163,6 @@ export default function App() {
                 }}>Tree</button>
 
                 <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
-                    {!authToken && (
-                        <div style={{ fontSize: 12, color: '#c8a060', fontStyle: 'italic' }}>
-                            {authStatus}
-                        </div>
-                    )}
                     {/* Search */}
                     <div style={{
                         display: 'flex', alignItems: 'center', gap: 8,
@@ -176,6 +177,17 @@ export default function App() {
                         <span style={{ fontSize: 13, color: C.navMuted }}>Search ancestors…</span>
                     </div>
                     <span style={{ fontSize: 21, color: C.navMuted, cursor: 'pointer' }}>⚙️</span>
+                    {/* Log out (temporary, will move to account popup once/if implemented) */}
+                    <button
+                        onClick={() => setAuthToken(null)}
+                        style={{
+                            background: 'none', border: `1px solid ${C.navMuted}`,
+                            borderRadius: 8, color: C.navMuted,
+                            fontSize: 12, cursor: 'pointer', padding: '6px 12px',
+                            fontFamily: 'Georgia, serif',
+                        }}>
+                        Log out
+                    </button>
                     <div style={{
                         width: 36, height: 36, borderRadius: '50%',
                         background: C.goldDark, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -187,7 +199,7 @@ export default function App() {
             {/* Body */}
             <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
-                {/* Person sidebar — only when a node is selected */}
+                {/* Person sidebar */}
                 {selectedNode && !showAdd && !showEdit && (
                     <PersonSidebar
                         node={selectedNode}
@@ -197,7 +209,7 @@ export default function App() {
                     />
                 )}
 
-                {/* Graph canvas — treeUI */}
+                {/* treeUI */}
                 <NetworkGraph
                     nodes={networkData.nodes}
                     edges={networkData.edges}
