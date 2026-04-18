@@ -48,6 +48,22 @@ export async function login(email: string, password: string): Promise<string> {
     return data.access_token
 }
 
+export async function register(
+    username: string,
+    email: string,
+    password: string
+): Promise<void> {
+    const res = await fetch(`${BASE_URL}/register/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password }),
+    })
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Registration failed')
+    }
+}
+
 export async function fetchNetwork(token: string): Promise<NetworkData> {
     const res = await fetch(`${BASE_URL}/api/network`, {
         headers: {

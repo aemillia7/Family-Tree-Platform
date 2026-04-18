@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import type { NetworkNode } from './api'
 
-const BRANCH_ID = '5c03cc2c-8909-49d2-97ed-2142b5b19f25'
+const BRANCH_ID = '9b307067-2185-48bb-a7d0-518a65aeaeff'
 
 const C = {
     sidebarBg:     '#fdf8ee',
