@@ -64,6 +64,13 @@ class UserCreate(BaseModel):
 
 # --- Workspace & Hierarchy Models ---
 
+class BranchCreate(BaseModel):
+    """
+    Schema for creating a new branch.
+    Requires only a name for the branch.
+    """
+    name: str
+
 class BranchRead(BaseModel):
     """
     Schema representing a specific branch or workspace.
@@ -75,6 +82,13 @@ class BranchRead(BaseModel):
     name: str
     is_merged: bool
 
+
+class TreeCreate(BaseModel):
+    """
+    Schema for creating a new core tree.
+    """
+    name: str
+    description: Optional[str] = None
 
 class TreeRead(BaseModel):
     """
