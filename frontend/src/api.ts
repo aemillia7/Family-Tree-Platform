@@ -145,3 +145,29 @@ export async function updatePerson(
     if (!res.ok) throw new Error('Failed to update person')
     return res.json()
 }
+
+export async function createTree(payload: { name: string; description?: string }, token: string): Promise<WorkspaceRead> {
+    const res = await fetch(`${BASE_URL}/api/trees`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+    })
+    if (!res.ok) throw new Error('Failed to create tree')
+    return res.json()
+}
+
+export async function createBranch(treeId: string, payload: { name: string }, token: string): Promise<BranchRead> {
+    const res = await fetch(`${BASE_URL}/api/trees/${treeId}/branches`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+    })
+    if (!res.ok) throw new Error('Failed to create branch')
+    return res.json()
+}
