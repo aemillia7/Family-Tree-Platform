@@ -160,7 +160,18 @@ function computeLayout(nodes: NetworkNode[], edges: NetworkEdge[]): GraphLayout 
     });
 
     // 5. Execute Layout
-    dagre.layout(g);
+    // Temporarily replace Math.random with a seeded generator for deterministic dagre layout
+    const originalRandom = Math.random;
+    let seed = 42;
+    Math.random = () => {
+        const x = Math.sin(seed++) * 10000;
+        return x - Math.floor(x);
+    };
+    try {
+        dagre.layout(g);
+    } finally {
+        Math.random = originalRandom;
+    }
 
     // 6. Extract Positions
     const positions = new Map<string, Position>();
