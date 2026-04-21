@@ -1,10 +1,11 @@
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy import or_
 from datetime import datetime, timezone
 import uuid
 from fastapi import HTTPException
 from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
-from schema import PersonCreate, UserCreate, RelativeCreate
+from schema import PersonCreate, UserCreate, RelativeCreate, PersonUpdate
 
 # --- User & Auth ---
 
@@ -44,6 +45,34 @@ def create_person(db: Session, person: PersonCreate):
     db.commit()
     db.refresh(new_person)
     return new_person
+
+def update_person(db: Session, person_id: str, person_data: PersonUpdate):
+    """Update an existing person and merge dynamic fields via json_data."""
+    person = get_active_person(db, person_id)
+    if not person:
+        raise ValueError(f"Active person record with id {person_id} not found.")
+
+    if person_data.first_name is not None:
+        person.given_name = person_data.first_name
+    if person_data.last_name is not None:
+        person.surname = person_data.last_name
+    if person_data.gender is not None:
+        person.gender = person_data.gender
+
+    current_json = person.json_data or {}
+    
+    if person_data.birth_year is not None:
+        current_json["birth_year"] = person_data.birth_year
+        
+    if person_data.details is not None:
+        current_json.update(person_data.details)
+
+    person.json_data = current_json
+    flag_modified(person, "json_data")
+    
+    db.commit()
+    db.refresh(person)
+    return person
 
 def get_active_person(db: Session, person_id: str):
     """Fetch a person record, ensuring they have not been soft-deleted."""
@@ -109,17 +138,26 @@ def get_child_links_by_person(db: Session, person_id: uuid.UUID) -> list[FamilyC
 
 # --- Network Graph ---
 
-def get_all_persons(db: Session):
-    """Fetch all persons for the network graph visualization."""
-    return db.query(Person).all()
+def get_all_persons(db: Session, branch_id: str = None):
+    """Fetch all persons for the network graph visualization, optionally filtered by branch."""
+    query = db.query(Person)
+    if branch_id:
+        query = query.filter(Person.branch_id == branch_id)
+    return query.all()
 
-def get_all_families(db: Session):
-    """Fetch all family relationships (edges) for the graph."""
-    return db.query(Family).all()
+def get_all_families(db: Session, branch_id: str = None):
+    """Fetch all family relationships (edges) for the graph, optionally filtered by branch."""
+    query = db.query(Family)
+    if branch_id:
+        query = query.filter(Family.branch_id == branch_id)
+    return query.all()
 
-def get_all_child_links(db: Session):
-    """Fetch all child-to-family links for the graph."""
-    return db.query(FamilyChildLink).all()
+def get_all_child_links(db: Session, branch_id: str = None):
+    """Fetch all child-to-family links for the graph, optionally filtered by branch."""
+    query = db.query(FamilyChildLink)
+    if branch_id:
+        query = query.filter(FamilyChildLink.branch_id == branch_id)
+    return query.all()
 
 def get_family_by_id(db: Session, family_id: str):
     """Fetch a specific family unit by its ID."""

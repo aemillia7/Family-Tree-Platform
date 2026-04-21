@@ -8,10 +8,11 @@ import os
 import json
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from models import Base, Person, Family, FamilyChildLink, User, Tree, Branch
+from models import Base, Person, Family, FamilyChildLink, User, Tree, Branch, TreePermission
 from security import get_password_hash
 import logging
 from logger import setup_logging
+
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -167,6 +168,14 @@ def import_from_json(session, filepath):
             relationship_type='Biological'
         )
         session.add(link)
+
+    permission = TreePermission(
+    user_id=admin_user.id,
+    tree_id=master_tree.id,
+    role='OWNER'
+    )
+    session.add(permission)
+    session.flush()
 
     # Finally, write everything to the database
     session.commit()

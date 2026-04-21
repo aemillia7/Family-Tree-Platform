@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 import crud
 from database import get_db
-from schema import PersonCreate, RelativeCreate
+from schema import PersonCreate, RelativeCreate, PersonUpdate
 from models import User
 from security import get_current_user
 import logging
@@ -19,7 +19,9 @@ def create_person(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Creates a new person record."""
+    # 2. Verify user has permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user)
+
     try:
         new_person = crud.create_person(db, person)
         full_name = f"{new_person.given_name} {new_person.surname}"
@@ -55,6 +57,32 @@ def create_relative(
         logger.error(f"Failed to create relative logic: {e}", exc_info=True)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Transaction failed.")
 
+
+@router.patch("/{person_id}", status_code=status.HTTP_200_OK)
+def update_person(
+    person_id: str,
+    person_data: PersonUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Updates an existing person record via partial payload after verifying permissions."""
+    # 1. Fetch person to check existence and get their branch_id
+    person = crud.get_active_person(db, person_id)
+    if not person:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active person record not found.")
+
+    # 2. Verify user has permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user)
+
+    # 3. Execute update
+    try:
+        updated_person = crud.update_person(db, person_id, person_data)
+        return updated_person
+    except Exception as e:
+        logger.error(f"Failed to update person (id={person_id}): {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update person.")
+
 @router.delete("/{person_id}", status_code=status.HTTP_200_OK)
 def delete_person(
     person_id: str, 
@@ -63,25 +91,11 @@ def delete_person(
 ):
     """Soft-deletes a person record if the user has permission."""
     person = crud.get_active_person(db, person_id)
-    
     if not person:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active person record not found.")
 
-    branch = crud.get_branch(db, str(person.branch_id))
-    has_permission = False
-    
-    if branch and branch.owner_id == current_user.id:
-        has_permission = True
-    else:
-        tree_permission = crud.get_tree_permission(db, str(branch.tree_id), str(current_user.id))
-        if tree_permission and tree_permission.role in ['OWNER', 'EDITOR']:
-            has_permission = True
-
-    if not has_permission:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, 
-            detail="You do not have permission to delete records in this branch."
-        )
+    # 2. Verify user has permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user)
 
     try:
         crud.soft_delete_person(db, person)
@@ -89,4 +103,4 @@ def delete_person(
     except Exception as e:
         logger.error(f"Failed to deactivate person (id={person_id}): {e}", exc_info=True)
         db.rollback()
-        raise HTTPException(status_code=500, detail="Failed to deactivate the record.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to deactivate the record.")

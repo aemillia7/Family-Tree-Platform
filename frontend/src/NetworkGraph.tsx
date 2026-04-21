@@ -273,12 +273,14 @@ interface NetworkGraphProps {
     nodes: NetworkNode[];
     edges: NetworkEdge[];
     selectedId: string | null;
+    isLoading?: boolean;
     onNodeSelect: (id: string | null) => void;
     onPlusClick: (id: string) => void;
+    onAddFirstPerson?: () => void;
 }
 
 export default function NetworkGraph({
-    nodes, edges, selectedId, onNodeSelect, onPlusClick,
+    nodes, edges, selectedId, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson
 }: NetworkGraphProps) {
     const [hoveredFamId, setHoveredFamId] = useState<string | null>(null);
     const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -516,13 +518,36 @@ export default function NetworkGraph({
                 <rect width="100%" height="100%" fill="url(#dots)" />
             </svg>
 
-            {nodes.length === 0 ? (
+            {isLoading ? (
                 <div style={{
                     position: 'absolute', inset: 0, display: 'flex', 
                     flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: C.brown 
                 }}>
                     <div style={{ fontSize: 50 }}>🌿</div>
                     <div style={{ fontSize: 16, fontFamily: 'Georgia, serif' }}>Loading family tree…</div>
+                </div>
+            ) : nodes.length === 0 ? (
+                <div style={{
+                    position: 'absolute', inset: 0, display: 'flex', 
+                    flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: C.brown 
+                }}>
+                    <div style={{ fontSize: 50 }}>🌱</div>
+                    <div style={{ fontSize: 20, fontFamily: 'Georgia, serif', marginBottom: 16 }}>Your tree is empty</div>
+                    <button 
+                        onClick={onAddFirstPerson}
+                        style={{
+                            padding: '10px 20px', 
+                            fontSize: 14, 
+                            fontFamily: 'Georgia, serif',
+                            backgroundColor: C.brown, 
+                            color: '#fff', 
+                            border: 'none', 
+                            borderRadius: 8, 
+                            cursor: 'pointer'
+                        }}
+                    >
+                        Add First Person
+                    </button>
                 </div>
             ) : (
                 <svg 

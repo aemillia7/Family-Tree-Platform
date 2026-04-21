@@ -5,8 +5,6 @@
 import { useState } from 'react'
 import type { NetworkNode } from './api'
 
-const BRANCH_ID = '9b307067-2185-48bb-a7d0-518a65aeaeff'
-
 const C = {
     sidebarBg:     '#fdf8ee',
     sidebarBorder: '#d4c8a8',
@@ -30,34 +28,56 @@ const lbl: React.CSSProperties = {
 // ── Add Member Popup ───────────────────────────────────────────────
 interface AddMemberProps {
     anchorNode: NetworkNode | null
+    nodes: NetworkNode[]
+    activeBranchId: string | null
     onSubmit: (payload: {
         first_name: string
         last_name: string
         birth_year: number | null
         gender: string
         branch_id: string
+        relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
+        shared_parent_id?: string
+        coparent_id?: string
+        child_type?: 'Biological' | 'Adopted' | 'Stepchild' | 'Foster'
     }) => Promise<void>
     onClose: () => void
 }
 
-export function AddMemberPopup({ anchorNode, onSubmit, onClose }: AddMemberProps) {
-    const [form, setForm] = useState({
+interface AddMemberFormState {
+    first_name: string
+    last_name: string
+    birth_year: string
+    gender: string
+    relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
+    shared_parent_id?: string
+    coparent_id?: string
+    child_type: 'Biological' | 'Adopted' | 'Stepchild' | 'Foster'
+}
+
+export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, onClose }: AddMemberProps) {
+    const [form, setForm] = useState<AddMemberFormState>({
         first_name: '', last_name: '', birth_year: '',
-        gender: 'Male', relationship: 'Child',
+        gender: 'Male', relationship: 'child', child_type: 'Biological',
     })
     const [msg,  setMsg]  = useState('')
     const [busy, setBusy] = useState(false)
 
     const save = async () => {
+        if (!activeBranchId) { setMsg('Error: No active branch selected.'); return }
         if (!form.first_name || !form.last_name) { setMsg('Please fill in name fields.'); return }
         setBusy(true); setMsg('')
         try {
             await onSubmit({
                 first_name: form.first_name,
                 last_name:  form.last_name,
-                birth_year: form.birth_year ? parseInt(form.birth_year) : null,
+                birth_year: form.birth_year ? parseInt(form.birth_year,10) : null,
                 gender:     form.gender,
-                branch_id:  BRANCH_ID,
+                branch_id:  activeBranchId,
+                relationship: form.relationship,
+                shared_parent_id: form.shared_parent_id,
+                coparent_id: form.coparent_id,
+                child_type: form.child_type,
             })
             setMsg('✓ Saved!')
             setTimeout(onClose, 900)
@@ -88,11 +108,48 @@ export function AddMemberPopup({ anchorNode, onSubmit, onClose }: AddMemberProps
 
                 <label style={lbl}>Relationship to {anchorNode?.label.split(' ')[0] ?? 'person'}</label>
                 <select style={inp} value={form.relationship}
-                    onChange={e => setForm(f => ({ ...f, relationship: e.target.value }))}>
-                    <option>Child</option>
-                    <option>Parent</option>
-                    <option>Spouse</option>
+                    onChange={e => setForm(f => ({ ...f, relationship: e.target.value as AddMemberFormState['relationship'] }))}>
+                    <option value="child">Child</option>
+                    <option value="parent">Parent</option>
+                    <option value="spouse">Spouse</option>
+                    <option value="sibling">Sibling</option>
+                    <option value="half_sibling">Half Sibling</option>
                 </select>
+
+                {form.relationship === 'child' && (
+                    <>
+                        <label style={lbl}>Child Type</label>
+                        <select style={inp} value={form.child_type}
+                            onChange={e => setForm(f => ({ ...f, child_type: e.target.value as AddMemberFormState['child_type'] }))}>
+                            <option value="Biological">Biological</option>
+                            <option value="Adopted">Adopted</option>
+                            <option value="Stepchild">Stepchild</option>
+                            <option value="Foster">Foster</option>
+                        </select>
+
+                        <label style={lbl}>Co-parent (Optional)</label>
+                        <select style={inp} value={form.coparent_id || ''}
+                            onChange={e => setForm(f => ({ ...f, coparent_id: e.target.value || undefined }))}>
+                            <option value="">Select a coparent (optional)</option>
+                            {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
+                                <option key={n.id} value={n.id}>{n.label}</option>
+                            ))}
+                        </select>
+                    </>
+                )}
+
+                {form.relationship === 'half_sibling' && (
+                    <>
+                        <label style={lbl}>Shared Parent</label>
+                        <select style={inp} value={form.shared_parent_id || ''}
+                            onChange={e => setForm(f => ({ ...f, shared_parent_id: e.target.value || undefined }))}>
+                            <option value="">Select the shared parent</option>
+                            {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
+                                <option key={n.id} value={n.id}>{n.label}</option>
+                            ))}
+                        </select>
+                    </>
+                )}
 
                 <label style={lbl}>First Name</label>
                 <input style={inp} value={form.first_name}
@@ -145,25 +202,25 @@ export function AddMemberPopup({ anchorNode, onSubmit, onClose }: AddMemberProps
 
 // ── Edit Person Popup ──────────────────────────────────────────────
 interface EditPersonProps {
-    node: NetworkNode
+    node: NetworkNode & { first_name?: string; last_name?: string } // Fallback typed to avoid API definition issues
     onSubmit: (payload: {
         first_name: string
         last_name: string
         birth_year: number | null
         gender: string
+        details?: Record<string, any>
     }) => Promise<void>
     onClose: () => void
 }
 
 export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
-    const parts = node.label.split(' ')
     const [form, setForm] = useState({
-        first_name:  parts[0] ?? '',
-        middle_name: parts.length > 2 ? parts.slice(1, -1).join(' ') : '',
-        last_name:   parts.length > 1 ? parts[parts.length - 1] : '',
+        first_name:  node.first_name ?? '',
+        last_name:   node.last_name ?? '',
         birth_year:  node.birth_year?.toString() ?? '',
         death_year:  node.death_year?.toString() ?? '',
         gender:      node.gender ?? 'Other',
+        bio:         '',
     })
     const [msg,  setMsg]  = useState('')
     const [busy, setBusy] = useState(false)
@@ -175,8 +232,12 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
             await onSubmit({
                 first_name: form.first_name,
                 last_name:  form.last_name,
-                birth_year: form.birth_year ? parseInt(form.birth_year) : null,
+                birth_year: form.birth_year ? parseInt(form.birth_year, 10) : null,
                 gender:     form.gender,
+                details: {
+                    death_year: form.death_year ? parseInt(form.death_year) : null,
+                    bio: form.bio || undefined
+                }
             })
             setMsg('✓ Updated!')
             setTimeout(onClose, 900)
@@ -206,11 +267,6 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                 <input style={inp} value={form.first_name}
                     onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
 
-                <label style={lbl}>Middle Name</label>
-                <input style={inp} value={form.middle_name}
-                    onChange={e => setForm(f => ({ ...f, middle_name: e.target.value }))}
-                    placeholder="--" />
-
                 <label style={lbl}>Last Name</label>
                 <input style={inp} value={form.last_name}
                     onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
@@ -228,6 +284,11 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                     onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}>
                     <option>Male</option><option>Female</option><option>Other</option>
                 </select>
+
+                <label style={lbl}>Biography</label>
+                <textarea style={{ ...inp, resize: 'vertical', minHeight: 60 } as any} value={form.bio}
+                    onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
+                    placeholder="Enter biography..." />
 
                 {msg && (
                     <div style={{
@@ -259,7 +320,7 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
 
 // ── Person Sidebar ─────────────────────────────────────────────────
 interface PersonSidebarProps {
-    node: NetworkNode
+    node: NetworkNode & { first_name?: string; last_name?: string } // Fallback typed mapping
     onClose: () => void
     onAddMember: () => void
     onEdit: () => void
@@ -273,10 +334,8 @@ function genderColor(g?: string) {
 
 export function PersonSidebar({ node, onClose, onAddMember, onEdit }: PersonSidebarProps) {
     const col   = genderColor(node.gender)
-    const parts = node.label.split(' ')
-    const firstName  = parts[0] ?? '—'
-    const middleName = parts.length > 2 ? parts.slice(1, -1).join(' ') : '--'
-    const lastName   = parts.length > 1 ? parts[parts.length - 1] : '—'
+    const firstName  = node.first_name || node.label || '—'
+    const lastName   = node.last_name || '—'
 
     return (
         <div style={{
@@ -322,7 +381,6 @@ export function PersonSidebar({ node, onClose, onAddMember, onEdit }: PersonSide
             <div style={{ padding: '4px 18px', flex: 1 }}>
                 {[
                     { label: 'First Name',    value: firstName },
-                    { label: 'Middle Name',   value: middleName },
                     { label: 'Last Name',     value: lastName },
                     { label: 'Date of Birth', value: node.birth_year != null ? String(node.birth_year) : '—' },
                     { label: 'Date of Death', value: node.death_year != null ? String(node.death_year) : '—' },

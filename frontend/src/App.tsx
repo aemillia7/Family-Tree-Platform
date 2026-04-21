@@ -5,8 +5,8 @@ import { useState, useEffect, useCallback } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
 import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
-import { login, register, fetchNetwork, createPerson, updatePerson } from './api'
-import type { NetworkData } from './api'
+import { login, register, fetchNetwork, createPerson, updatePerson, fetchWorkspaces } from './api'
+import type { NetworkData, WorkspaceRead } from './api'
 import LoginPage from './LoginPage'
 import landingBg    from './assets/background.jpg'
 import familyTreeImg from './assets/familyTree.png'
@@ -25,10 +25,13 @@ const C = {
 export default function App() {
     const [authToken,   setAuthToken]   = useState<string | null>(null)
     const [showSplash,  setShowSplash]  = useState(true)
+    const [workspaces,  setWorkspaces]  = useState<WorkspaceRead[]>([])
+    const [activeBranchId, setActiveBranchId] = useState<string | null>(null)
     const [networkData, setNetworkData] = useState<NetworkData>({ nodes: [], edges: [] })
     const [selectedId,  setSelectedId]  = useState<string | null>(null)
     const [showAdd,     setShowAdd]     = useState(false)
     const [showEdit,    setShowEdit]    = useState(false)
+    const [isLoading,   setIsLoading]   = useState(true)
 
     // ── Login ──────────────────────────────────────────────────────
     const handleLogin = async (email: string, password: string) => {
@@ -43,16 +46,43 @@ export default function App() {
         setAuthToken(token)
     }
 
+    // ── Fetch workspaces ───────────────────────────────────────────
+    useEffect(() => {
+        if (!authToken) {
+            setWorkspaces([])
+            setActiveBranchId(null)
+            setIsLoading(false)
+            return
+        }
+        async function loadWorkspaces() {
+            try {
+                const ws = await fetchWorkspaces(authToken!)
+                setWorkspaces(ws)
+                if (ws.length > 0 && ws[0].branches.length > 0) {
+                    setActiveBranchId(ws[0].branches[0].id)
+                }
+            } catch (err) {
+                console.error('Failed to fetch workspaces:', err)
+            } finally {
+                setIsLoading(false)
+            }
+        }
+        loadWorkspaces()
+    }, [authToken])
+
     // ── Fetch graph ────────────────────────────────────────────────
     const loadGraph = useCallback(async () => {
-        if (!authToken) return
+        if (!authToken || !activeBranchId) return
+        setIsLoading(true)
         try {
-            const data = await fetchNetwork(authToken)
+            const data = await fetchNetwork(authToken, activeBranchId)
             setNetworkData(data)
         } catch (err) {
             console.error('Failed to fetch network:', err)
+        } finally {
+            setIsLoading(false)
         }
-    }, [authToken])
+    }, [authToken, activeBranchId])
 
     useEffect(() => { loadGraph() }, [loadGraph])
 
@@ -60,9 +90,15 @@ export default function App() {
     const handleAddPerson = async (payload: {
         first_name: string; last_name: string
         birth_year: number | null; gender: string; branch_id: string
+        relationship: string
+        shared_parent_id?: string
+        coparent_id?: string
+        child_type?: string
     }) => {
-        if (!authToken) throw new Error('Not authenticated')
-        await createPerson(payload, authToken)
+        if (!authToken || !activeBranchId) throw new Error('Not authenticated')
+        // Automatically override branch_id with the active one ensuring context safety
+        const finalPayload = { ...payload, branch_id: activeBranchId }
+        await createPerson(finalPayload, selectedId, authToken)
         await loadGraph()
     }
 
@@ -70,6 +106,7 @@ export default function App() {
     const handleEditPerson = async (payload: {
         first_name: string; last_name: string
         birth_year: number | null; gender: string
+        details?: Record<string, any> 
     }) => {
         if (!authToken || !selectedId) throw new Error('Not authenticated')
         await updatePerson(selectedId, payload, authToken)
@@ -214,11 +251,13 @@ export default function App() {
                     nodes={networkData.nodes}
                     edges={networkData.edges}
                     selectedId={selectedId}
+                    isLoading={isLoading}
                     onNodeSelect={id => {
                         setSelectedId(id)
                         if (!id) { setShowAdd(false); setShowEdit(false) }
                     }}
                     onPlusClick={id => { setSelectedId(id); setShowAdd(true) }}
+                    onAddFirstPerson={() => { setSelectedId(null); setShowAdd(true); }}
                 />
             </div>
 
@@ -226,6 +265,8 @@ export default function App() {
             {showAdd && (
                 <AddMemberPopup
                     anchorNode={selectedNode}
+                    nodes={networkData.nodes}
+                    activeBranchId={activeBranchId}
                     onSubmit={handleAddPerson}
                     onClose={() => setShowAdd(false)}
                 />
