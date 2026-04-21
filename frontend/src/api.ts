@@ -6,9 +6,12 @@ const BASE_URL = 'http://localhost:8000'
 export interface NetworkNode {
     id: string
     label: string
+    first_name?: string
+    last_name?: string
     birth_year?: number
     death_year?: number
     gender?: string
+    bio?: string
 }
 
 export interface NetworkEdge {
@@ -28,6 +31,10 @@ export interface CreatePersonPayload {
     birth_year: number | null
     gender: string
     branch_id: string
+    relationship?: string
+    shared_parent_id?: string
+    coparent_id?: string
+    child_type?: string
 }
 
 export interface UpdatePersonPayload {
@@ -35,6 +42,21 @@ export interface UpdatePersonPayload {
     last_name?: string
     birth_year?: number | null
     gender?: string
+    details?: Record<string, any>
+}
+
+export interface BranchRead {
+    id: string
+    tree_id: string
+    name: string
+    is_merged: boolean
+}
+
+export interface WorkspaceRead {
+    id: string
+    name: string
+    description?: string
+    branches: BranchRead[]
 }
 
 export async function login(email: string, password: string): Promise<string> {
@@ -64,8 +86,19 @@ export async function register(
     }
 }
 
-export async function fetchNetwork(token: string): Promise<NetworkData> {
-    const res = await fetch(`${BASE_URL}/api/network`, {
+export async function fetchWorkspaces(token: string): Promise<WorkspaceRead[]> {
+    const res = await fetch(`${BASE_URL}/api/`, {
+        headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+        },
+    })
+    if (!res.ok) throw new Error('Failed to fetch workspaces')
+    return res.json()
+}
+
+export async function fetchNetwork(token: string, branch_id: string): Promise<NetworkData> {
+    const res = await fetch(`${BASE_URL}/api/network?branch_id=${branch_id}`, {
         headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -77,9 +110,14 @@ export async function fetchNetwork(token: string): Promise<NetworkData> {
 
 export async function createPerson(
     payload: CreatePersonPayload,
+    target_id: string | null | undefined,
     token: string
 ): Promise<{ id: string; name: string }> {
-    const res = await fetch(`${BASE_URL}/persons/`, {
+    const endpoint = target_id 
+        ? `${BASE_URL}/persons/${target_id}/relatives`
+        : `${BASE_URL}/persons/`
+
+    const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -95,7 +133,7 @@ export async function updatePerson(
     id: string,
     payload: UpdatePersonPayload,
     token: string
-): Promise<void> {
+): Promise<any> {
     const res = await fetch(`${BASE_URL}/persons/${id}`, {
         method: 'PATCH',
         headers: {
@@ -104,5 +142,6 @@ export async function updatePerson(
         },
         body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error('Edit endpoint not yet available on backend')
+    if (!res.ok) throw new Error('Failed to update person')
+    return res.json()
 }

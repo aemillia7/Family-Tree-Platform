@@ -6,6 +6,10 @@ from uuid import UUID
 class NetworkNode(BaseModel):
     id: str
     label: str
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    birth_year: Optional[int] = None
+    death_year: Optional[int] = None
 
 class UserLogin(BaseModel):
     """
@@ -41,6 +45,13 @@ class RelativeCreate(BaseModel):
     shared_parent_id: Optional[str] = None
     coparent_id: Optional[str] = None
     child_type: Literal['Biological', 'Adopted', 'Stepchild', 'Foster'] = 'Biological'
+
+class PersonUpdate(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    birth_year: Optional[int] = None
+    gender: Optional[str] = None
+    details: Optional[dict] = None
 
 class UserCreate(BaseModel):
     """

@@ -114,3 +114,58 @@ def test_get_nested_workspaces(client, db_session):
     branch_names = [b["name"] for b in branches]
     assert "master" in branch_names
     assert "feature-branch" in branch_names
+
+def test_get_all_workspaces_full_hierarchy(client, db_session):
+    """
+    Verify GET /api/workspaces returns the full hierarchy for multiple trees and branches.
+    """
+    # 1. Register and log in a test user
+    user_payload = {"username": "hierarchy_user", "email": "hierarchy@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, user_payload)
+    user = db_session.query(User).filter(User.email == "hierarchy@example.com").first()
+
+    # 2. Create two different Trees
+    tree_1 = Tree(name="Tree One")
+    tree_2 = Tree(name="Tree Two")
+    db_session.add_all([tree_1, tree_2])
+    db_session.commit()
+
+    # 5. Assign 'OWNER' permissions for both trees to the user
+    perm_1 = TreePermission(user_id=user.id, tree_id=tree_1.id, role="OWNER")
+    perm_2 = TreePermission(user_id=user.id, tree_id=tree_2.id, role="OWNER")
+    db_session.add_all([perm_1, perm_2])
+    db_session.commit()
+
+    # 3. For the first Tree, create two Branches ('master' and 'experiment')
+    branch_1_1 = Branch(name="master", tree_id=tree_1.id, owner_id=user.id)
+    branch_1_2 = Branch(name="experiment", tree_id=tree_1.id, owner_id=user.id)
+    
+    # 4. For the second Tree, create one Branch ('production')
+    branch_2_1 = Branch(name="production", tree_id=tree_2.id, owner_id=user.id)
+    
+    db_session.add_all([branch_1_1, branch_1_2, branch_2_1])
+    db_session.commit()
+
+    # 6. Call GET /api/workspaces
+    res = client.get("/api/workspaces", headers=headers)
+    
+    # 7. Assert that the response is a list of length 2, and that each Tree object correctly contains its specific nested branches
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 2
+    
+    # Find trees in the response
+    tree_one_data = next(t for t in data if t["id"] == str(tree_1.id))
+    tree_two_data = next(t for t in data if t["id"] == str(tree_2.id))
+
+    # Verify first tree branches
+    assert tree_one_data["name"] == "Tree One"
+    assert len(tree_one_data["branches"]) == 2
+    tree_one_branch_names = [b["name"] for b in tree_one_data["branches"]]
+    assert "master" in tree_one_branch_names
+    assert "experiment" in tree_one_branch_names
+
+    # Verify second tree branches
+    assert tree_two_data["name"] == "Tree Two"
+    assert len(tree_two_data["branches"]) == 1
+    assert tree_two_data["branches"][0]["name"] == "production"

@@ -151,7 +151,7 @@ def test_get_network_graph_authenticated(client, db_session):
 
     # Act: Fetch the graph data WITH the authentication header
     headers = {"Authorization": f"Bearer {token}"}
-    response = client.get("/api/network", headers=headers)
+    response = client.get(f"/api/network?branch_id={branch.id}", headers=headers)
 
     # Assert
     assert response.status_code == 200
@@ -355,9 +355,7 @@ def test_delete_person_unauthorized(client, db_session):
     assert "permission" in response.json()["detail"].lower()
 
 
-    import uuid
-
-def test_delete_person_not_found(client):
+def test_delete_person_not_found(client, db_session):
     """
     Negative Test: Returns 404 if the person_id does not exist or is already inactive.
     """
@@ -373,3 +371,65 @@ def test_delete_person_not_found(client):
 
     # 3. Assert
     assert response.status_code == 404
+
+
+def test_update_person_partial_success(client, db_session, auth_setup):
+    """Verifies that PATCH updates only specified fields and merges JSON details."""
+    # 1. Setup using the central fixture
+    headers, branch = auth_setup 
+    
+    person = Person(
+        given_name="Old", 
+        surname="Name", 
+        gender="Male", 
+        branch_id=branch.id, 
+        json_data={"birth_year": 1900, "original_key": "stay"}
+    )
+    db_session.add(person)
+    db_session.commit()
+    person_id = str(person.record_id)
+
+    # 2. Act: Update name and add a bio in details
+    update_payload = {
+        "first_name": "New",
+        "details": {"bio": "A great scientist", "death_year": 1980}
+    }
+    res = client.patch(f"/persons/{person_id}", json=update_payload, headers=headers)
+
+    # 3. Assert
+    assert res.status_code == 200
+    data = res.json()
+    assert data["given_name"] == "New"
+    
+    # Verify JSON Merging logic from Phase 2
+    json_res = data["json_data"]
+    assert json_res["birth_year"] == 1900
+    assert json_res["original_key"] == "stay"
+    assert json_res["bio"] == "A great scientist"
+
+def test_get_network_graph_unauthorized_branch(client, db_session):
+    """Ensures a user cannot fetch a graph of a branch they don't own/access."""
+    # 1. User A (Corrected username length to satisfy UserCreate schema)
+    user_a_payload = {"username": "user_a", "email": "a@t.com", "password": "SecurePassword123!"}
+    client.post("/register/", json=user_a_payload)
+    
+    user_a = db_session.query(User).filter(User.email == "a@t.com").first()
+    tree_a = Tree(name="Tree A")
+    db_session.add(tree_a)
+    db_session.commit()
+    branch_a = Branch(name="master", tree_id=tree_a.id, owner_id=user_a.id)
+    db_session.add(branch_a)
+    db_session.commit()
+
+    # 2. User B logs in
+    client.post("/register/", json={"username": "user_b", "email": "b@t.com", "password": "SecurePassword123!"})
+    login_res = client.post("/login/", json={"email": "b@t.com", "password": "SecurePassword123!"})
+    token_b = login_res.json()["access_token"]
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # 3. Act: User B tries to access Branch A
+    res = client.get(f"/api/network?branch_id={branch_a.id}", headers=headers_b)
+
+    # 4. Assert: RBAC verification should block access
+    assert res.status_code == 403
+

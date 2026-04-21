@@ -15,6 +15,9 @@ from main import app
 from database import get_db 
 from models import Base
 
+import uuid
+from models import User, Tree, Branch
+
 # Define the test database URL. We append '_test' to isolate it from development data.
 # In the docker-compose environment, 'postgres' is the hostname of the DB container.
 TEST_DATABASE_URL = os.getenv(
@@ -71,3 +74,35 @@ def client(db_session):
         
     # Clear overrides after the test to avoid side effects
     app.dependency_overrides.clear()
+
+@pytest.fixture
+def auth_setup(client, db_session):
+    """
+    Central fixture to register a user, login, and create a workspace.
+    Replaces the local _setup_auth_and_base helper.
+    """
+    unique_id = uuid.uuid4().hex[:8]
+    user_payload = {
+        "username": f"user_{unique_id}", # Length > 3
+        "email": f"{unique_id}@example.com",
+        "password": "SecurePassword123!"
+    }
+    client.post("/register/", json=user_payload)
+    login_res = client.post("/login/", json={
+        "email": user_payload["email"],
+        "password": user_payload["password"]
+    })
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    user = db_session.query(User).filter(User.email == user_payload["email"]).first()
+    tree = Tree(name="Test Tree")
+    db_session.add(tree)
+    db_session.commit()
+    
+    branch = Branch(name="master", tree_id=tree.id, owner_id=user.id)
+    db_session.add(branch)
+    db_session.commit()
+    db_session.refresh(branch)
+
+    return headers, branch

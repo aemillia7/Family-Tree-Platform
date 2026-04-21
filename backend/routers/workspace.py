@@ -44,6 +44,29 @@ def get_tree_branches(
     branches = crud.get_branches_by_tree(db, tree_id)
     return branches
 
+@router.get("/", response_model=List[WorkspaceRead])
+def get_all_workspaces(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Returns a unified nested view encompassing all master trees 
+    and their mapped workspace branches for the authenticated user.
+    """
+    trees = crud.get_user_trees(db, str(current_user.id))
+    workspaces = []
+    
+    for tree in trees:
+        branches = crud.get_branches_by_tree(db, str(tree.id))
+        workspaces.append({
+            "id": tree.id,
+            "name": tree.name,
+            "description": tree.description,
+            "branches": branches
+        })
+        
+    return workspaces
+
 @router.get("/workspaces", response_model=List[WorkspaceRead])
 def get_nested_workspaces(
     current_user: User = Depends(get_current_user),
