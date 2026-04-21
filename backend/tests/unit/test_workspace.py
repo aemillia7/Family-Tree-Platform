@@ -165,7 +165,136 @@ def test_get_all_workspaces_full_hierarchy(client, db_session):
     assert "master" in tree_one_branch_names
     assert "experiment" in tree_one_branch_names
 
-    # Verify second tree branches
     assert tree_two_data["name"] == "Tree Two"
     assert len(tree_two_data["branches"]) == 1
     assert tree_two_data["branches"][0]["name"] == "production"
+
+
+def test_create_branch_success(client, db_session, auth_setup):
+    """
+    Verify POST /api/trees/{tree_id}/branches successful execution.
+    """
+    headers, branch = auth_setup
+    
+    tree_id = branch.tree_id
+    user_id = branch.owner_id
+    perm = TreePermission(user_id=user_id, tree_id=tree_id, role="OWNER")
+    db_session.add(perm)
+    db_session.commit()
+
+    payload = {"name": "draft-branch"}
+
+    # Act
+    res = client.post(f"/api/trees/{tree_id}/branches", json=payload, headers=headers)
+
+    # Assert
+    assert res.status_code == 201
+    data = res.json()
+    assert data["name"] == "draft-branch"
+    
+def test_create_branch_unauthorized(client, db_session):
+    """
+    Verify POST /api/trees/{tree_id}/branches 403 response for cross-account meddling.
+    """
+    # Create user A
+    user_a_payload = {"username": "usera", "email": "usera@example.com", "password": "SecurePassword123!"}
+    _get_auth_headers(client, user_a_payload)
+    user_a = db_session.query(User).filter(User.email == "usera@example.com").first()
+
+    # User A creates a tree and gets permission
+    tree_a = Tree(name="User A Tree")
+    db_session.add(tree_a)
+    db_session.commit()
+    perm_a = TreePermission(user_id=user_a.id, tree_id=tree_a.id, role="OWNER")
+    db_session.add(perm_a)
+    db_session.commit()
+
+    # Create user B
+    user_b_payload = {"username": "userb", "email": "userb@example.com", "password": "SecurePassword123!"}
+    headers_b = _get_auth_headers(client, user_b_payload)
+
+    payload = {"name": "malicious-branch"}
+
+    # Act
+    res = client.post(f"/api/trees/{tree_a.id}/branches", json=payload, headers=headers_b)
+
+    # Assert
+    assert res.status_code == 403
+
+def test_create_tree_success(client, db_session, auth_setup):
+    """
+    Verify POST /api/trees successful creation and permission assignments.
+    """
+    headers, _ = auth_setup
+    payload = {"name": "New Family Tree", "description": "A test tree"}
+
+    # Act
+    res = client.post("/api/trees", json=payload, headers=headers)
+
+    # Assert
+    assert res.status_code == 201
+    data = res.json()
+    assert data["name"] == "New Family Tree"
+    
+    # Check DB internals
+    tree_id = data["id"]
+    db_permission = db_session.query(TreePermission).filter_by(tree_id=tree_id, role="OWNER").first()
+    assert db_permission is not None
+    
+    db_branch = db_session.query(Branch).filter_by(tree_id=tree_id, name="master").first()
+    assert db_branch is not None
+
+def test_create_branch_success(client, db_session, auth_setup):
+    """
+    Verify POST /api/trees/{tree_id}/branches successful execution.
+    """
+    headers, branch = auth_setup
+    
+    # Needs to be OWNER or EDITOR. Wait, auth_setup doesn't create TreePermission for the tree it creates. Oh wait, wait. The tree created by auth_setup doesn't have an OWNER permission by default unless test does it. 
+    # Let me check if TreePermission is created in auth_setup.
+    # Actually wait, test_create_branch_success says: `Wait, auth_setup doesn't create TreePermission`
+    # Let me assign TreePermission in test_create_branch_success.
+    tree_id = branch.tree_id
+    user_id = branch.owner_id
+    perm = TreePermission(user_id=user_id, tree_id=tree_id, role="OWNER")
+    db_session.add(perm)
+    db_session.commit()
+
+    payload = {"name": "draft-branch"}
+
+    # Act
+    res = client.post(f"/api/trees/{tree_id}/branches", json=payload, headers=headers)
+
+    # Assert
+    assert res.status_code == 201
+    data = res.json()
+    assert data["name"] == "draft-branch"
+    
+def test_create_branch_unauthorized(client, db_session):
+    """
+    Verify POST /api/trees/{tree_id}/branches 403 response for cross-account meddling.
+    """
+    # Create user A
+    user_a_payload = {"username": "usera", "email": "usera@example.com", "password": "SecurePassword123!"}
+    headers_a = _get_auth_headers(client, user_a_payload)
+    user_a = db_session.query(User).filter(User.email == "usera@example.com").first()
+
+    # User A creates a tree and gets permission
+    tree_a = Tree(name="User A Tree")
+    db_session.add(tree_a)
+    db_session.commit()
+    perm_a = TreePermission(user_id=user_a.id, tree_id=tree_a.id, role="OWNER")
+    db_session.add(perm_a)
+    db_session.commit()
+
+    # Create user B
+    user_b_payload = {"username": "userb", "email": "userb@example.com", "password": "SecurePassword123!"}
+    headers_b = _get_auth_headers(client, user_b_payload)
+
+    payload = {"name": "malicious-branch"}
+
+    # Act
+    res = client.post(f"/api/trees/{tree_a.id}/branches", json=payload, headers=headers_b)
+
+    # Assert
+    assert res.status_code == 403
