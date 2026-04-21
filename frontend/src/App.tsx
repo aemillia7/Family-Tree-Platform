@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
 import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
-import { login, register, fetchNetwork, createPerson, updatePerson, fetchWorkspaces } from './api'
+import { login, register, fetchNetwork, createPerson, updatePerson, fetchWorkspaces, createTree } from './api'
 import type { NetworkData, WorkspaceRead } from './api'
 import LoginPage from './LoginPage'
 import landingBg    from './assets/background.jpg'
@@ -31,6 +31,8 @@ export default function App() {
     const [selectedId,  setSelectedId]  = useState<string | null>(null)
     const [showAdd,     setShowAdd]     = useState(false)
     const [showEdit,    setShowEdit]    = useState(false)
+    const [showCreateTree, setShowCreateTree] = useState(false)
+    const [newTreeName, setNewTreeName] = useState('')
     const [isLoading,   setIsLoading]   = useState(true)
 
     // ── Login ──────────────────────────────────────────────────────
@@ -113,6 +115,27 @@ export default function App() {
         await loadGraph()
     }
 
+    // ── Create tree ────────────────────────────────────────────────
+    const handleCreateTree = async () => {
+        if (!authToken || !newTreeName.trim()) return
+        try {
+            const newTree = await createTree({ name: newTreeName.trim() }, authToken)
+            // Append the new tree to the workspaces state
+            setWorkspaces(prev => [...prev, newTree])
+            
+            // Instantly switch context by setting the active branch to the newly created master branch
+            if (newTree.branches && newTree.branches.length > 0) {
+                setActiveBranchId(newTree.branches[0].id)
+            }
+            
+            // Close the modal and reset the input
+            setShowCreateTree(false)
+            setNewTreeName('')
+        } catch (err) {
+            console.error('Failed to create tree:', err)
+        }
+    }
+
     const selectedNode = networkData.nodes.find(n => n.id === selectedId) ?? null
 
     // ── Splash screen ──────────────────────────────────────────────
@@ -186,9 +209,43 @@ export default function App() {
                     </div>
                     <div style={{
                         fontWeight: 700, fontSize: 17, color: C.navActive,
-                        display: 'flex', alignItems: 'center',
+                        display: 'flex', alignItems: 'center', gap: 12
                     }}>
                         Ancestral Heritage
+                        
+                        {/* Workspace Selector Dropdown */}
+                        <select
+                            value={activeBranchId || ''}
+                            onChange={e => setActiveBranchId(e.target.value)}
+                            style={{
+                                background: 'transparent',
+                                color: C.gold,
+                                border: `1px solid ${C.navMuted}`,
+                                borderRadius: 4,
+                                padding: '4px 8px',
+                                fontSize: 14,
+                                fontFamily: 'Georgia, serif',
+                                cursor: 'pointer',
+                                outline: 'none'
+                            }}
+                            disabled={isLoading || workspaces.length === 0}
+                        >
+                            {workspaces.length === 0 ? (
+                                <option value="" disabled>
+                                    {isLoading ? 'Loading workspaces...' : 'No Tree Available'}
+                                </option>
+                            ) : (
+                                workspaces.map(ws => (
+                                    <optgroup key={ws.id} label={ws.name}>
+                                        {ws.branches.map(b => (
+                                            <option key={b.id} value={b.id} style={{ background: C.navBg, color: C.navActive }}>
+                                                {b.name}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                ))
+                            )}
+                        </select>
                     </div>
                 </div>
 
@@ -213,6 +270,17 @@ export default function App() {
                         </svg>
                         <span style={{ fontSize: 13, color: C.navMuted }}>Search ancestors…</span>
                     </div>
+                    {/* Add Tree Button */}
+                    <button
+                        onClick={() => setShowCreateTree(true)}
+                        style={{
+                            background: C.goldDark, border: 'none',
+                            borderRadius: 20, color: '#fff',
+                            fontSize: 12, cursor: 'pointer', padding: '6px 12px',
+                            fontFamily: 'Georgia, serif', fontWeight: 'bold'
+                        }}>
+                        + New Tree
+                    </button>
                     <span style={{ fontSize: 21, color: C.navMuted, cursor: 'pointer' }}>⚙️</span>
                     {/* Log out (temporary, will move to account popup once/if implemented) */}
                     <button
@@ -279,6 +347,49 @@ export default function App() {
                     onSubmit={handleEditPerson}
                     onClose={() => setShowEdit(false)}
                 />
+            )}
+
+            {/* Create Tree popup */}
+            {showCreateTree && (
+                <div style={{
+                    position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+                }}>
+                    <div style={{
+                        background: '#1a2e1a', padding: 24, borderRadius: 8, width: 300,
+                        display: 'flex', flexDirection: 'column', gap: 16, border: `1px solid ${C.goldDark}`
+                    }}>
+                        <h3 style={{ margin: 0, color: '#fff', fontSize: 18 }}>Create New Tree</h3>
+                        <input 
+                            type="text" 
+                            placeholder="Tree Name" 
+                            value={newTreeName}
+                            onChange={e => setNewTreeName(e.target.value)}
+                            style={{ 
+                                padding: 8, borderRadius: 4, border: '1px solid #4a634a',
+                                background: '#122012', color: '#fff'
+                            }}
+                        />
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                            <button 
+                                onClick={() => { setShowCreateTree(false); setNewTreeName(''); }} 
+                                style={{ 
+                                    padding: '6px 12px', background: 'none', border: '1px solid rgba(255,255,255,0.2)', 
+                                    color: '#ccc', borderRadius: 4, cursor: 'pointer' 
+                                }}>
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={handleCreateTree} 
+                                style={{ 
+                                    padding: '6px 12px', background: C.gold, color: '#fff', 
+                                    border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' 
+                                }}>
+                                Create
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     )
