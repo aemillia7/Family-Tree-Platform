@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
 import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
-import { login, register, fetchNetwork, createPerson, updatePerson, fetchWorkspaces, createTree } from './api'
+import { login, register, fetchNetwork, createPerson, updatePerson, fetchWorkspaces, createTree, createBranch } from './api'
 import type { NetworkData, WorkspaceRead } from './api'
 import LoginPage from './LoginPage'
 import landingBg    from './assets/background.jpg'
@@ -33,6 +33,9 @@ export default function App() {
     const [showEdit,    setShowEdit]    = useState(false)
     const [showCreateTree, setShowCreateTree] = useState(false)
     const [newTreeName, setNewTreeName] = useState('')
+    const [showCreateBranch, setShowCreateBranch] = useState(false)
+    const [newBranchName, setNewBranchName] = useState('')
+    const [branchType, setBranchType] = useState<'empty' | 'copy'>('copy')
     const [isLoading,   setIsLoading]   = useState(true)
 
     // ── Login ──────────────────────────────────────────────────────
@@ -133,6 +136,51 @@ export default function App() {
             setNewTreeName('')
         } catch (err) {
             console.error('Failed to create tree:', err)
+        }
+    }
+
+    const handleCreateBranch = async () => {
+        // 1. Check: Sind alle Daten im State vorhanden?
+        if (!authToken) { alert("Fehler: Nicht eingeloggt"); return; }
+        if (!activeBranchId) { alert("Fehler: Kein Branch im Dropdown ausgewählt"); return; }
+        if (!newBranchName.trim()) { alert("Bitte gib einen Namen für den Branch ein"); return; }
+        
+        // 2. Check: Finden wir den dazugehörigen Tree?
+        const currentTree = workspaces.find(ws => ws.branches.some(b => b.id === activeBranchId));
+        if (!currentTree) { 
+            alert("Logik-Fehler: Der aktuelle Tree zum Branch " + activeBranchId + " wurde nicht gefunden."); 
+            return; 
+        }
+
+        try {
+            // Log the selected branch type for future backend API integration
+            console.log("Branch Type selected:", branchType, "Copying from:", activeBranchId);
+
+            // Set up payload with optional copy_from based on user selection
+            const payload: { name: string; copy_from?: string } = { name: newBranchName.trim() };
+            if (branchType === 'copy') {
+                payload.copy_from = activeBranchId;
+            }
+
+            // 3. API Call
+            const newBranch = await createBranch(currentTree.id, payload, authToken);
+            
+            // Immutably update the workspaces state
+            setWorkspaces(prev => prev.map(ws => 
+                ws.id === currentTree.id 
+                    ? { ...ws, branches: [...ws.branches, newBranch] } 
+                    : ws
+            ));
+            
+            setActiveBranchId(newBranch.id);
+            setShowCreateBranch(false);
+            setNewBranchName('');
+            setBranchType('copy'); // Reset to default
+            
+        } catch (err: any) {
+            // 4. Backend-Fehler sichtbar machen!
+            console.error('Failed to create branch:', err);
+            alert("Backend API Fehler: " + err.message);
         }
     }
 
@@ -246,6 +294,23 @@ export default function App() {
                                 ))
                             )}
                         </select>
+                        
+                        {/* Create Branch Button */}
+                        <button
+                            onClick={() => setShowCreateBranch(true)}
+                            disabled={workspaces.length === 0}
+                            style={{
+                                background: 'transparent',
+                                border: `1px solid ${C.navMuted}`,
+                                borderRadius: 4,
+                                color: C.navMuted,
+                                fontSize: 12,
+                                padding: '4px 8px',
+                                cursor: workspaces.length === 0 ? 'not-allowed' : 'pointer',
+                                fontFamily: 'Georgia, serif'
+                            }}>
+                            + Branch
+                        </button>
                     </div>
                 </div>
 
@@ -381,6 +446,83 @@ export default function App() {
                             </button>
                             <button 
                                 onClick={handleCreateTree} 
+                                style={{ 
+                                    padding: '6px 12px', background: C.gold, color: '#fff', 
+                                    border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' 
+                                }}>
+                                Create
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Create Branch popup */}
+            {showCreateBranch && (
+                <div style={{
+                    position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+                }}>
+                    <div style={{
+                        background: '#1a2e1a', padding: 24, borderRadius: 8, width: 300,
+                        display: 'flex', flexDirection: 'column', gap: 16, border: `1px solid ${C.goldDark}`
+                    }}>
+                        <h3 style={{ margin: 0, color: '#fff', fontSize: 18 }}>Create New Branch</h3>
+                        <input 
+                            type="text" 
+                            placeholder="Branch Name" 
+                            value={newBranchName}
+                            onChange={e => setNewBranchName(e.target.value)}
+                            style={{ 
+                                padding: 8, borderRadius: 4, border: '1px solid #4a634a',
+                                background: '#122012', color: '#fff'
+                            }}
+                        />
+
+                        {/* Branch Type Selection */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+                            <div style={{ display: 'flex', gap: 16 }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ccc', fontSize: 14, cursor: 'pointer' }}>
+                                    <input 
+                                        type="radio" 
+                                        name="branchType" 
+                                        value="copy" 
+                                        checked={branchType === 'copy'} 
+                                        onChange={() => setBranchType('copy')}
+                                        style={{ accentColor: C.gold }}
+                                    />
+                                    Copy current branch
+                                </label>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ccc', fontSize: 14, cursor: 'pointer' }}>
+                                    <input 
+                                        type="radio" 
+                                        name="branchType" 
+                                        value="empty" 
+                                        checked={branchType === 'empty'} 
+                                        onChange={() => setBranchType('empty')}
+                                        style={{ accentColor: C.gold }}
+                                    />
+                                    Start empty
+                                </label>
+                            </div>
+                            <span style={{ fontSize: 12, color: C.navMuted, fontStyle: 'italic' }}>
+                                {branchType === 'copy' 
+                                    ? "Clones all people and relations into a new workspace." 
+                                    : "Starts with a completely blank canvas."}
+                            </span>
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+                            <button 
+                                onClick={() => { setShowCreateBranch(false); setNewBranchName(''); setBranchType('copy'); }} 
+                                style={{ 
+                                    padding: '6px 12px', background: 'none', border: '1px solid rgba(255,255,255,0.2)', 
+                                    color: '#ccc', borderRadius: 4, cursor: 'pointer' 
+                                }}>
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={handleCreateBranch} 
                                 style={{ 
                                     padding: '6px 12px', background: C.gold, color: '#fff', 
                                     border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' 

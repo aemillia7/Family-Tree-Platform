@@ -67,9 +67,10 @@ class UserCreate(BaseModel):
 class BranchCreate(BaseModel):
     """
     Schema for creating a new branch.
-    Requires only a name for the branch.
+    Requires a name, and optionally a source branch ID to duplicate data from.
     """
     name: str
+    copy_from: Optional[str] = None
 
 class BranchRead(BaseModel):
     """

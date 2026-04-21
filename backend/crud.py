@@ -3,8 +3,9 @@ from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy import or_
 from datetime import datetime, timezone
 import uuid
+import copy
 from fastapi import HTTPException
-from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
+from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree, Event
 from schema import PersonCreate, UserCreate, RelativeCreate, PersonUpdate, TreeCreate, BranchCreate
 
 # --- User & Auth ---
@@ -143,7 +144,10 @@ def get_all_persons(db: Session, branch_id: str = None):
     query = db.query(Person)
     if branch_id:
         query = query.filter(Person.branch_id == branch_id)
-    return query.all()
+        
+    # Order deterministically (surname, given name, gender) to ensure consistent graph layout 
+    # across deep-copied branches without relying on mutable UUIDs
+    return query.order_by(Person.surname.asc(), Person.given_name.asc(), Person.gender.asc()).all()
 
 def get_all_families(db: Session, branch_id: str = None):
     """Fetch all family relationships (edges) for the graph, optionally filtered by branch."""
@@ -200,16 +204,84 @@ def create_tree(db: Session, tree_data: TreeCreate, user_id: str) -> Tree:
     return new_tree
 
 def create_branch(db: Session, branch_data: BranchCreate, tree_id: str, owner_id: str) -> Branch:
-    """Create a new branch under a given tree."""
+    """Create a new branch under a given tree, optionally deep-copying data from a source branch."""
     new_branch = Branch(
         tree_id=uuid.UUID(tree_id),
         owner_id=uuid.UUID(owner_id),
         name=branch_data.name
     )
     db.add(new_branch)
+    db.flush()
+    
+    if branch_data.copy_from:
+        source_branch_id = uuid.UUID(branch_data.copy_from)
+        
+        # 1. Fetch active target records from the source branch
+        persons = db.query(Person).filter(Person.branch_id == source_branch_id, Person.is_active == True).all()
+        families = db.query(Family).filter(Family.branch_id == source_branch_id, Family.is_active == True).all()
+        child_links = db.query(FamilyChildLink).filter(FamilyChildLink.branch_id == source_branch_id, FamilyChildLink.is_active == True).all()
+        events = db.query(Event).filter(Event.branch_id == source_branch_id, Event.is_active == True).all()
+        
+        # 2. Duplicate Persons with the new branch_id and track mappings
+        person_map = {}
+        for p in persons:
+            new_p = Person(
+                given_name=p.given_name,
+                surname=p.surname,
+                gender=p.gender,
+                branch_id=new_branch.id,
+                json_data=p.json_data
+            )
+            db.add(new_p)
+            db.flush()
+            person_map[p.record_id] = new_p.record_id
+            
+        # 3. Duplicate Families using internal mapped Person IDs
+        family_map = {}
+        for f in families:
+            new_f = Family(
+                partner1_id=person_map.get(f.partner1_id),
+                partner2_id=person_map.get(f.partner2_id) if f.partner2_id else None,
+                branch_id=new_branch.id,
+                json_data=f.json_data
+            )
+            db.add(new_f)
+            db.flush()
+            family_map[f.record_id] = new_f.record_id
+            
+        # 4. Duplicate Child Links using Family and Person ID mappings
+        for cl in child_links:
+            new_cl = FamilyChildLink(
+                family_id=family_map.get(cl.family_id),
+                child_person_id=person_map.get(cl.child_person_id),
+                relationship_type=cl.relationship_type,
+                branch_id=new_branch.id,
+            )
+            db.add(new_cl)
+            db.flush()
+
+        # 5. Duplicate Events tracking historical points using mapped Person ID
+        for e in events:
+            new_person_id = person_map.get(e.person_id)
+            if e.person_id and not new_person_id:
+                continue
+            
+            new_e = Event(
+                branch_id=new_branch.id,
+                person_id=new_person_id,
+                event_type=e.event_type,
+                date_raw=e.date_raw,
+                date_parsed=e.date_parsed,
+                place_id=e.place_id,
+                json_data=copy.deepcopy(e.json_data) if e.json_data else {}
+            )
+            db.add(new_e)
+
     db.commit()
     db.refresh(new_branch)
     return new_branch
+
+
 
 def get_tree_permission(db: Session, tree_id: str, user_id: str):
     """Fetch the specific RBAC role a user has for a given tree."""
