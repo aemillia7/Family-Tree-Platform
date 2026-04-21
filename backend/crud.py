@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import uuid
 from fastapi import HTTPException
 from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
-from schema import PersonCreate, UserCreate, RelativeCreate, PersonUpdate
+from schema import PersonCreate, UserCreate, RelativeCreate, PersonUpdate, TreeCreate, BranchCreate
 
 # --- User & Auth ---
 
@@ -169,6 +169,47 @@ def get_family_by_id(db: Session, family_id: str):
 def get_branch(db: Session, branch_id: str):
     """Fetch a specific branch to check ownership."""
     return db.query(Branch).filter(Branch.id == branch_id).first()
+
+def create_tree(db: Session, tree_data: TreeCreate, user_id: str) -> Tree:
+    """Create a new master tree and automatically grant the user OWNER permission."""
+    new_tree = Tree(
+        name=tree_data.name,
+        description=tree_data.description
+    )
+    db.add(new_tree)
+    db.flush()  # Gain access to new_tree.id
+    
+    # User who creates the tree becomes an OWNER
+    permission = TreePermission(
+        user_id=uuid.UUID(user_id),
+        tree_id=new_tree.id,
+        role='OWNER'
+    )
+    db.add(permission)
+    
+    # Automatically bootstrap a master branch for editing
+    master_branch = Branch(
+        tree_id=new_tree.id,
+        owner_id=uuid.UUID(user_id),
+        name='master'
+    )
+    db.add(master_branch)
+    
+    db.commit()
+    db.refresh(new_tree)
+    return new_tree
+
+def create_branch(db: Session, branch_data: BranchCreate, tree_id: str, owner_id: str) -> Branch:
+    """Create a new branch under a given tree."""
+    new_branch = Branch(
+        tree_id=uuid.UUID(tree_id),
+        owner_id=uuid.UUID(owner_id),
+        name=branch_data.name
+    )
+    db.add(new_branch)
+    db.commit()
+    db.refresh(new_branch)
+    return new_branch
 
 def get_tree_permission(db: Session, tree_id: str, user_id: str):
     """Fetch the specific RBAC role a user has for a given tree."""
