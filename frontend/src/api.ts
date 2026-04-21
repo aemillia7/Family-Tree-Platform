@@ -159,7 +159,7 @@ export async function createTree(payload: { name: string; description?: string }
     return res.json()
 }
 
-export async function createBranch(treeId: string, payload: { name: string }, token: string): Promise<BranchRead> {
+export async function createBranch(treeId: string, payload: { name: string, copy_from?: string }, token: string): Promise<BranchRead> {
     const res = await fetch(`${BASE_URL}/api/trees/${treeId}/branches`, {
         method: 'POST',
         headers: {
