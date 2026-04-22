@@ -34,6 +34,7 @@ interface AddMemberProps {
         first_name: string
         last_name: string
         birth_year: number | null
+        death_year?: number | null
         gender: string
         branch_id: string
         relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
@@ -48,6 +49,7 @@ interface AddMemberFormState {
     first_name: string
     last_name: string
     birth_year: string
+    death_year: string
     gender: string
     relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
     shared_parent_id?: string
@@ -56,8 +58,10 @@ interface AddMemberFormState {
 }
 
 export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, onClose }: AddMemberProps) {
+    const isFirstPerson = !anchorNode
+
     const [form, setForm] = useState<AddMemberFormState>({
-        first_name: '', last_name: '', birth_year: '',
+        first_name: '', last_name: '', birth_year: '', death_year: '',
         gender: 'Male', relationship: 'child', child_type: 'Biological',
     })
     const [msg,  setMsg]  = useState('')
@@ -72,12 +76,13 @@ export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, on
                 first_name: form.first_name,
                 last_name:  form.last_name,
                 birth_year: form.birth_year ? parseInt(form.birth_year,10) : null,
+                death_year: form.death_year ? parseInt(form.death_year,10) : null,
                 gender:     form.gender,
                 branch_id:  activeBranchId,
-                relationship: form.relationship,
-                shared_parent_id: form.shared_parent_id,
-                coparent_id: form.coparent_id,
-                child_type: form.child_type,
+                relationship: isFirstPerson ? 'child' : form.relationship,
+                shared_parent_id: isFirstPerson ? undefined : form.shared_parent_id,
+                coparent_id: isFirstPerson ? undefined : form.coparent_id,
+                child_type: isFirstPerson ? undefined : form.child_type,
             })
             setMsg('✓ Saved!')
             setTimeout(onClose, 900)
@@ -97,74 +102,90 @@ export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, on
                 border: `1px solid ${C.sidebarBorder}`,
             }} onClick={e => e.stopPropagation()}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-                    <div style={{ fontSize: 17, fontWeight: 700, color: C.text, fontFamily: 'Georgia, serif' }}>Add Member</div>
+                    <div style={{ fontSize: 17, fontWeight: 700, color: C.text, fontFamily: 'Georgia, serif' }}>
+                        {isFirstPerson ? 'Add First Member' : 'Add Member'}
+                    </div>
                     <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 19, cursor: 'pointer', color: C.sidebarMuted }}>✕</button>
                 </div>
-                {anchorNode && (
+                
+                {isFirstPerson ? (
+                    <div style={{ fontSize: 12, color: C.sidebarMuted, marginBottom: 6, fontStyle: 'italic' }}>
+                        Start your family tree by adding the first member.
+                    </div>
+                ) : anchorNode && (
                     <div style={{ fontSize: 12, color: C.sidebarMuted, marginBottom: 6, fontStyle: 'italic' }}>
                         Branching from: {anchorNode.label}
                     </div>
                 )}
 
-                <label style={lbl}>Relationship to {anchorNode?.label.split(' ')[0] ?? 'person'}</label>
-                <select style={inp} value={form.relationship}
-                    onChange={e => setForm(f => ({ ...f, relationship: e.target.value as AddMemberFormState['relationship'] }))}>
-                    <option value="child">Child</option>
-                    <option value="parent">Parent</option>
-                    <option value="spouse">Spouse</option>
-                    <option value="sibling">Sibling</option>
-                    <option value="half_sibling">Half Sibling</option>
-                </select>
-
-                {form.relationship === 'child' && (
+                {!isFirstPerson && (
                     <>
-                        <label style={lbl}>Child Type</label>
-                        <select style={inp} value={form.child_type}
-                            onChange={e => setForm(f => ({ ...f, child_type: e.target.value as AddMemberFormState['child_type'] }))}>
-                            <option value="Biological">Biological</option>
-                            <option value="Adopted">Adopted</option>
-                            <option value="Stepchild">Stepchild</option>
-                            <option value="Foster">Foster</option>
+                        <label style={lbl}>Relationship to {anchorNode?.label.split(' ')[0] ?? 'person'}</label>
+                        <select style={inp} value={form.relationship}
+                            onChange={e => setForm(f => ({ ...f, relationship: e.target.value as AddMemberFormState['relationship'] }))}>
+                            <option value="child">Child</option>
+                            <option value="parent">Parent</option>
+                            <option value="spouse">Spouse</option>
+                            <option value="sibling">Sibling</option>
+                            <option value="half_sibling">Half Sibling</option>
                         </select>
 
-                        <label style={lbl}>Co-parent (Optional)</label>
-                        <select style={inp} value={form.coparent_id || ''}
-                            onChange={e => setForm(f => ({ ...f, coparent_id: e.target.value || undefined }))}>
-                            <option value="">Select a coparent (optional)</option>
-                            {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
-                                <option key={n.id} value={n.id}>{n.label}</option>
-                            ))}
-                        </select>
+                        {form.relationship === 'child' && (
+                            <>
+                                <label style={lbl}>Child Type</label>
+                                <select style={inp} value={form.child_type}
+                                    onChange={e => setForm(f => ({ ...f, child_type: e.target.value as AddMemberFormState['child_type'] }))}>
+                                    <option value="Biological">Biological</option>
+                                    <option value="Adopted">Adopted</option>
+                                    <option value="Stepchild">Stepchild</option>
+                                    <option value="Foster">Foster</option>
+                                </select>
+
+                                <label style={lbl}>Co-parent (Optional)</label>
+                                <select style={inp} value={form.coparent_id || ''}
+                                    onChange={e => setForm(f => ({ ...f, coparent_id: e.target.value || undefined }))}>
+                                    <option value="">Select a coparent (optional)</option>
+                                    {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
+                                        <option key={n.id} value={n.id}>{n.label}</option>
+                                    ))}
+                                </select>
+                            </>
+                        )}
+
+                        {form.relationship === 'half_sibling' && (
+                            <>
+                                <label style={lbl}>Shared Parent</label>
+                                <select style={inp} value={form.shared_parent_id || ''}
+                                    onChange={e => setForm(f => ({ ...f, shared_parent_id: e.target.value || undefined }))}>
+                                    <option value="">Select the shared parent</option>
+                                    {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
+                                        <option key={n.id} value={n.id}>{n.label}</option>
+                                    ))}
+                                </select>
+                            </>
+                        )}
                     </>
                 )}
 
-                {form.relationship === 'half_sibling' && (
-                    <>
-                        <label style={lbl}>Shared Parent</label>
-                        <select style={inp} value={form.shared_parent_id || ''}
-                            onChange={e => setForm(f => ({ ...f, shared_parent_id: e.target.value || undefined }))}>
-                            <option value="">Select the shared parent</option>
-                            {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
-                                <option key={n.id} value={n.id}>{n.label}</option>
-                            ))}
-                        </select>
-                    </>
-                )}
-
-                <label style={lbl}>First Name</label>
+                <label style={lbl}>First Name<span style={{ color: '#d9534f', marginLeft: '4px' }}>*</span></label>
                 <input style={inp} value={form.first_name}
                     onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))}
                     placeholder="e.g. Mikalojus" />
 
-                <label style={lbl}>Last Name</label>
+                <label style={lbl}>Last Name<span style={{ color: '#d9534f', marginLeft: '4px' }}>*</span></label>
                 <input style={inp} value={form.last_name}
                     onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))}
                     placeholder="e.g. Radvila" />
 
-                <label style={lbl}>Birth Year</label>
+                <label style={lbl}>Birth Year<span style={{ color: '#d9534f', marginLeft: '4px' }}>*</span></label>
                 <input style={inp} type="number" value={form.birth_year}
                     onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))}
                     placeholder="e.g. 1515" />
+
+                <label style={lbl}>Death Year</label>
+                <input style={inp} type="number" value={form.death_year}
+                    onChange={e => setForm(f => ({ ...f, death_year: e.target.value }))}
+                    placeholder="e.g. 1582" />
 
                 <label style={lbl}>Gender</label>
                 <select style={inp} value={form.gender}
@@ -263,15 +284,15 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                     <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 19, cursor: 'pointer', color: C.sidebarMuted }}>✕</button>
                 </div>
 
-                <label style={lbl}>First Name</label>
+                <label style={lbl}>First Name<span style={{ color: '#d9534f', marginLeft: '4px' }}>*</span></label>
                 <input style={inp} value={form.first_name}
                     onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
 
-                <label style={lbl}>Last Name</label>
+                <label style={lbl}>Last Name<span style={{ color: '#d9534f', marginLeft: '4px' }}>*</span></label>
                 <input style={inp} value={form.last_name}
                     onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
 
-                <label style={lbl}>Birth Year</label>
+                <label style={lbl}>Birth Year<span style={{ color: '#d9534f', marginLeft: '4px' }}>*</span></label>
                 <input style={inp} type="number" value={form.birth_year}
                     onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))} />
 
