@@ -138,8 +138,14 @@ def test_get_network_graph_authenticated(client, db_session):
     # Arrange 3: Create nodes and edges
     person1 = Person(given_name="Marie", surname="Curie", gender="Female", branch_id=branch.id)
     person2 = Person(given_name="Pierre", surname="Curie", gender="Male", branch_id=branch.id)
-    db_session.add_all([person1, person2])
+    child = Person(given_name="Irene", surname="Joliot-Curie", gender="Female", branch_id=branch.id)
+    db_session.add_all([person1, person2, child])
     db_session.commit()
+
+    # Explicitly refresh persons to load their generated record_id
+    db_session.refresh(person1)
+    db_session.refresh(person2)
+    db_session.refresh(child)
 
     family = Family(
         partner1_id=person1.record_id, 
@@ -147,6 +153,20 @@ def test_get_network_graph_authenticated(client, db_session):
         branch_id=branch.id
     )
     db_session.add(family)
+    db_session.commit()
+
+    # Explicitly refresh family to load its generated record_id
+    db_session.refresh(family)
+
+    # Link child to family
+    from models import FamilyChildLink
+    child_link = FamilyChildLink(
+        family_id=family.record_id,
+        child_person_id=child.record_id,
+        relationship_type="Biological",
+        branch_id=branch.id
+    )
+    db_session.add(child_link)
     db_session.commit()
 
     # Act: Fetch the graph data WITH the authentication header
@@ -158,6 +178,25 @@ def test_get_network_graph_authenticated(client, db_session):
     data = response.json()
     assert "nodes" in data
     assert "edges" in data
+
+    # Verify that the JSON response explicitly exposes layout coordinates
+    nodes = data["nodes"]
+    assert len(nodes) == 3
+    for node in nodes:
+        assert "x" in node and node["x"] is not None, f"Node {node['id']} is missing 'x' coordinate."
+        assert "y" in node and node["y"] is not None, f"Node {node['id']} is missing 'y' coordinate."
+        assert isinstance(node["x"], float)
+        assert isinstance(node["y"], float)
+
+    # Verify that the edges expose geometric paths
+    edges = data["edges"]
+    assert len(edges) >= 3 # Two parents to anchor + one child to anchor
+    for edge in edges:
+        assert "points" in edge
+        assert isinstance(edge["points"], list)
+        assert len(edge["points"]) >= 2, "Edge must contain at least a start and end point"
+        for pt in edge["points"]:
+            assert "x" in pt and "y" in pt
 
 def test_register_user_api(client):
     """
