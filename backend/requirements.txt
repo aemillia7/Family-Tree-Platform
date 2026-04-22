@@ -21,3 +21,6 @@ eralchemy2
 pytest
 pytest-cov
 httpx
+
+# --- Graph ---
+graphviz
