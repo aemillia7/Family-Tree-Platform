@@ -1,42 +1,10 @@
 // NetworkGraph.tsx
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
-import * as dagre from 'dagre';
 import type { NetworkNode, NetworkEdge } from './api';
 import graphBg from './assets/graph_bg.png';
 
 const NODE_W = 148;
 const NODE_H = 110;
-const RANK_SEP = 80;  // Vertical distance between generations
-const NODE_SEP = 30;  // Horizontal distance between siblings
-
-// --- Types ---
-interface FamilyUnit {
-    id: string;
-    parent1: string;
-    parent2: string | null;
-    children: string[];
-}
-
-interface Position {
-    x: number;
-    y: number;
-}
-
-interface RoutedEdge {
-    id: string;
-    famId: string;
-    targetId: string;
-    points: Position[];
-    type: 'MARRIAGE' | 'DESCENT';
-}
-
-interface GraphLayout {
-    positions: Map<string, Position>;
-    families: Map<string, FamilyUnit>;
-    edges: RoutedEdge[];
-    width: number;
-    height: number;
-}
 
 // --- Helper Functions ---
 function wrapText(text: string, maxChars: number): string[] {
@@ -76,209 +44,6 @@ function genderColor(g?: string) {
     return C.neutral;
 }
 
-// --- Core Layout Algorithm ---
-/**
- * Builds the Dagre graph using the "Family Anchor Pattern" with 
- * Generation Flattening and Elevated Bypass Routing for distant spouses.
- */
-function computeLayout(nodes: NetworkNode[], edges: NetworkEdge[]): GraphLayout {
-    const g = new dagre.graphlib.Graph({ compound: true });
-    g.setGraph({
-        rankdir: 'TB',
-        nodesep: NODE_SEP,
-        ranksep: RANK_SEP,
-        edgesep: 20,
-        align: 'UL',
-        marginx: 50,
-        marginy: 50
-    });
-    g.setDefaultEdgeLabel(() => ({}));
-
-    const families = new Map<string, FamilyUnit>();
-    const childToParents = new Map<string, string[]>();
-
-    // 1. Map all basic nodes
-    nodes.forEach(n => {
-        g.setNode(n.id, { width: NODE_W, height: NODE_H });
-    });
-
-    // 2. Identify Marriages (Family Units)
-    edges.forEach(e => {
-        if (e.type === 'MARRIED_TO') {
-            const [p1, p2] = [e.source, e.target].sort();
-            const famId = `fam_${p1}_${p2}`;
-            if (!families.has(famId)) {
-                families.set(famId, { id: famId, parent1: p1, parent2: p2, children: [] });
-            }
-        } else if (e.type === 'CHILD_OF') {
-            const childrenArr = childToParents.get(e.source) || [];
-            childrenArr.push(e.target);
-            childToParents.set(e.source, childrenArr);
-        }
-    });
-
-    childToParents.forEach((parents, childId) => {
-    if (parents.length >= 2) {
-        const [p1, p2] = parents.slice(0, 2).sort();
-            const famId = `fam_${p1}_${p2}`;
-            
-            if (!families.has(famId)) {
-                families.set(famId, { id: famId, parent1: p1, parent2: p2, children: [] });
-            }
-            families.get(famId)!.children.push(childId);
-    } else if (parents.length === 1) {
-        const p1 = parents[0];
-        // We create a stable famId for single parents too
-        const famId = `fam_single_${p1}`; 
-        if (!families.has(famId)) {
-            families.set(famId, { id: famId, parent1: p1, parent2: null, children: [] });
-        }
-        families.get(famId)!.children.push(childId);
-    }
-});
-
-    // 4. Inject Anchors and Routing Edges into Dagre
-    families.forEach(fam => {
-        g.setNode(fam.id, { width: 1, height: 1 });
-
-        if (fam.parent2) {
-            const clusterId = `cluster_${fam.id}`;
-            g.setNode(clusterId, {});
-            g.setParent(fam.parent1, clusterId);
-            g.setParent(fam.parent2, clusterId);
-            g.setParent(fam.id, clusterId);
-
-            g.setEdge(fam.parent1, fam.id, { weight: 100, minlen: 0 });
-            g.setEdge(fam.parent2, fam.id, { weight: 100, minlen: 0 });
-        } else {
-            g.setEdge(fam.parent1, fam.id, { weight: 10, minlen: 0 });
-        }
-
-        fam.children.forEach(child => {
-            g.setEdge(fam.id, child, { weight: 1, minlen: 1 });
-        });
-    });
-
-    // 5. Execute Layout
-    // Temporarily replace Math.random with a seeded generator for deterministic dagre layout
-    const originalRandom = Math.random;
-    let seed = 42;
-    Math.random = () => {
-        const x = Math.sin(seed++) * 10000;
-        return x - Math.floor(x);
-    };
-    try {
-        dagre.layout(g);
-    } finally {
-        Math.random = originalRandom;
-    }
-
-    // 6. Extract Positions
-    const positions = new Map<string, Position>();
-    
-    g.nodes().forEach(nId => {
-        const node = g.node(nId);
-        if (node && !nId.startsWith('cluster_')) {
-            if (nId.startsWith('fam_')) {
-                positions.set(nId, { x: node.x, y: node.y });
-            } else {
-                positions.set(nId, { x: node.x - NODE_W / 2, y: node.y - NODE_H / 2 });
-            }
-        }
-    });
-
-    // 7. Generation Flattening (Fixes sub-rank deviations)
-    const nodesArr = Array.from(positions.entries()).filter(([id]) => !id.startsWith('fam_'));
-    if (nodesArr.length > 0) {
-        nodesArr.sort((a, b) => a[1].y - b[1].y);
-        
-        let currentMaxY = nodesArr[0][1].y;
-        let currentGroup = [nodesArr[0][0]];
-
-        for (let i = 1; i < nodesArr.length; i++) {
-            const [id, pos] = nodesArr[i];
-            if (Math.abs(pos.y - currentMaxY) < 100) {
-                currentGroup.push(id);
-                currentMaxY = Math.max(currentMaxY, pos.y);
-            } else {
-                currentGroup.forEach(gId => positions.get(gId)!.y = currentMaxY);
-                currentMaxY = pos.y;
-                currentGroup = [id];
-            }
-        }
-        currentGroup.forEach(gId => positions.get(gId)!.y = currentMaxY);
-    }
-
-    // 8. Re-Center Family Anchors & Apply "Elevated Bypass"
-    families.forEach(fam => {
-        const anchor = positions.get(fam.id);
-        if (!anchor) return;
-
-        if (fam.parent2) {
-            const p1 = positions.get(fam.parent1);
-            const p2 = positions.get(fam.parent2);
-            if (p1 && p2) {
-                // Determine if this is a "long-distance" marriage (spanning other nodes)
-                const distanceX = Math.abs(p1.x - p2.x);
-                const isLongDistance = distanceX > (NODE_W + NODE_SEP + 10);
-                
-                // If long distance, elevate the line by 24px so it runs distinctly behind the upper part of cards
-                const elevationOffset = isLongDistance ? 24 : 0;
-                
-                anchor.y = p1.y + NODE_H / 2 - elevationOffset;
-                anchor.x = (p1.x + p2.x + NODE_W) / 2;
-            }
-        } else {
-            const p1 = positions.get(fam.parent1);
-            if (p1) {
-                anchor.y = p1.y + NODE_H;
-                anchor.x = p1.x + NODE_W / 2;
-            }
-        }
-    });
-
-    // 9. Extract and Patch Edges
-    const routedEdges: RoutedEdge[] = [];
-    g.edges().forEach(e => {
-        const edge = g.edge(e);
-        if (edge && edge.points) {
-            const isMarriage = !e.v.startsWith('fam_') && e.w.startsWith('fam_');
-            const famId = e.v.startsWith('fam_') ? e.v : e.w;
-            const pts = [...edge.points];
-
-            if (!isMarriage) {
-                const childId = e.w;
-                const anchorPos = positions.get(famId);
-                const childPos = positions.get(childId);
-                
-                if (anchorPos && childPos) {
-                    // Force the first waypoint to perfectly match our mathematical anchor
-                    pts[0] = { x: anchorPos.x, y: anchorPos.y };
-                    pts[pts.length - 1] = { x: childPos.x + NODE_W / 2, y: childPos.y };
-                }
-            }
-
-            routedEdges.push({
-                id: `${e.v}-${e.w}`,
-                famId: famId,
-                targetId: e.w,
-                points: pts,
-                type: isMarriage ? 'MARRIAGE' : 'DESCENT'
-            });
-        }
-    });
-
-    const graphExtents = g.graph();
-
-    return { 
-        positions, 
-        families,
-        edges: routedEdges,
-        width: graphExtents.width || 800,
-        height: graphExtents.height || 600
-    };
-}
-
 // --- Component ---
 interface NetworkGraphProps {
     nodes: NetworkNode[];
@@ -300,14 +65,22 @@ export default function NetworkGraph({
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
     const containerRef = useRef<HTMLDivElement>(null);
 
-    const layout = useMemo(() => computeLayout(nodes, edges), [nodes, edges]);
+    // Calculate approximate bounding box to center the graph on load
+    const boundingBox = useMemo(() => {
+        if (nodes.length === 0) return { minX: 0, maxX: 0, width: 800 };
+        const xs = nodes.map(n => n.x ?? 0);
+        const minX = Math.min(...xs);
+        const maxX = Math.max(...xs);
+        return { minX, maxX, width: maxX - minX + NODE_W };
+    }, [nodes]);
 
     useEffect(() => {
-        if (!layout.positions.size || !containerRef.current) return;
+        if (nodes.length === 0 || !containerRef.current) return;
         const rect = containerRef.current.getBoundingClientRect();
-        const treeCenterX = layout.width / 2;
+        // Center horizontally based on the bounding box width, with some top padding
+        const treeCenterX = boundingBox.minX + boundingBox.width / 2;
         setPan({ x: rect.width / 2 - treeCenterX * scale, y: 60 });
-    }, [layout, scale]);
+    }, [nodes.length, boundingBox, scale]);
 
     const onWheel = useCallback((e: WheelEvent) => {
         e.preventDefault();
@@ -350,50 +123,99 @@ export default function NetworkGraph({
         const bgEdges: React.ReactNode[] = [];
         const fgEdges: React.ReactNode[] = []; 
 
-        layout.edges.forEach(edge => {
-            if (edge.points.length === 0) return;
+        // --- Pass 1: Pre-calculate Family Anchors and Marriage Offsets ---
+        const famAnchors = new Map<string, { x: number, y: number, busY: number }>();
+        const marriageCount = new Map<string, number>();
+        const familyParents = new Map<string, string[]>();
 
-            const isHovered = hoveredFamId === edge.famId;
-            const isFaded = hoveredFamId && !isHovered;
+        // Collect parents for each family (MARRIED_TO edges connect person to family)
+        edges.forEach(edge => {
+            if (edge.type === 'MARRIED_TO' && edge.fam_id) {
+                if (!familyParents.has(edge.fam_id)) {
+                    familyParents.set(edge.fam_id, []);
+                }
+                familyParents.get(edge.fam_id)!.push(edge.source);
+            }
+        });
+
+        // Calculate anchors for each family
+        familyParents.forEach((parentIds, famId) => {
+            const parents = parentIds.map(id => nodes.find(n => n.id === id)).filter(n => n && n.x != null && n.y != null) as NetworkNode[];
+            if (parents.length > 0) {
+                // Determine offset based on highest marriage count among parents
+                const maxCount = Math.max(...parents.map(p => marriageCount.get(p.id) || 0));
+                
+                // Increment marriage counts
+                parents.forEach(p => {
+                    marriageCount.set(p.id, (marriageCount.get(p.id) || 0) + 1);
+                });
+
+                const yOffset = maxCount * -14;
+                
+                let centerX = parents[0].x || 0;
+                let centerY = (parents[0].y || 0) + yOffset;
+                let busY = (parents[0].y || 0) + (NODE_H / 2) + 24;
+
+                if (parents.length === 2) {
+                    centerX = ((parents[0].x || 0) + (parents[1].x || 0)) / 2;
+                }
+
+                famAnchors.set(famId, { x: centerX, y: centerY, busY: busY });
+            }
+        });
+
+        // --- Pass 2: Draw the Edges ---
+        const drawnFamilyBus = new Set<string>(); // Keep track of drawn vertical drop lines
+
+        edges.forEach((edge, i) => {
+            const isHovered = hoveredFamId !== null && hoveredFamId === edge.fam_id;
+            const isFaded = hoveredFamId !== null && !isHovered;
+            const isMarriage = edge.type === 'MARRIED_TO';
 
             let pathData = '';
 
-            if (edge.type === 'MARRIAGE') {
-                const fam = layout.families.get(edge.famId);
-                if (!fam || !fam.parent2) return;
-                const p1 = layout.positions.get(fam.parent1);
-                const p2 = layout.positions.get(fam.parent2);
-                const anchor = layout.positions.get(fam.id);
-                if (!p1 || !p2 || !anchor) return;
+            if (isMarriage) {
+                // Draw horizontal line from person to the family anchor
+                const p1 = nodes.find(n => n.id === edge.source);
+                const anchor = edge.fam_id ? famAnchors.get(edge.fam_id) : undefined;
 
-                // Draw a straight line using the anchor's Y (which is already elevated if long-distance)
-                const startX = Math.min(p1.x, p2.x) + NODE_W;
-                const endX = Math.max(p1.x, p2.x);
-                pathData = `M ${startX} ${anchor.y} L ${endX} ${anchor.y}`;
-                
-            } else {
-                // DESCENT LINE
-                pathData = edge.points.map((p, i, arr) => {
-                    if (i === 0) return `M ${p.x} ${p.y}`;
+                if (p1 && p1.x != null && anchor) {
+                    // Draw horizontal line exactly from the parent's center X to the anchor's X
+                    pathData = `M ${p1.x} ${anchor.y} L ${anchor.x} ${anchor.y}`;
+                }
+            } else if (edge.type === 'CHILD_OF') {
+                // Draw orthogonal staircase for descendants
+                const childNode = nodes.find(n => n.id === edge.target);
+                const anchor = edge.fam_id ? famAnchors.get(edge.fam_id) : undefined;
+
+                if (childNode && childNode.x != null && childNode.y != null && anchor && edge.fam_id) {
+                    let startPath = '';
                     
-                    // BUGFIX: Force strict vertical drop for the very first step.
-                    // This ignores any horizontal drifting Dagre might have introduced at the start.
-                    const prev = arr[i - 1];
-                    const startX = i === 1 ? arr[0].x : prev.x; 
-                    
-                    return `L ${startX} ${p.y} L ${p.x} ${p.y}`;
-                }).join(' ');
+                    // Draw the vertical logic from the marriage center down to the bus only once per family
+                    if (!drawnFamilyBus.has(edge.fam_id)) {
+                        startPath = `M ${anchor.x} ${anchor.y} L ${anchor.x} ${anchor.busY} `;
+                        drawnFamilyBus.add(edge.fam_id);
+                    } else {
+                        // For subsequent children, just start drawing from the horizontal bus line
+                        startPath = `M ${anchor.x} ${anchor.busY} `;
+                    }
+
+                    // Move across to child X, then drop to child top border
+                    pathData = `${startPath}L ${childNode.x} ${anchor.busY} L ${childNode.x} ${childNode.y - NODE_H / 2}`;
+                }
             }
 
+            if (!pathData) return; // Skip if calculation failed
+
             const strokeColor = isHovered ? C.brownLight : C.linkColor;
-            const strokeWidth = edge.type === 'MARRIAGE' ? (isHovered ? 8.5 : 7.5) : (isHovered ? 7.5 : 6.5);
+            const strokeWidth = isMarriage ? (isHovered ? 8.5 : 7.5) : (isHovered ? 7.5 : 6.5);
             const opacity = isFaded ? 0.15 : 0.85;
 
             const pathElement = (
-                <g key={edge.id}
-                    onMouseEnter={() => setHoveredFamId(edge.famId)}
+                <g key={`edge-${i}`}
+                    onMouseEnter={() => edge.fam_id && setHoveredFamId(edge.fam_id)}
                     onMouseLeave={() => setHoveredFamId(null)}
-                    style={{ cursor: edge.type === 'MARRIAGE' ? 'pointer' : 'default', transition: 'opacity 0.3s' }}
+                    style={{ cursor: isMarriage ? 'pointer' : 'default', transition: 'opacity 0.3s' }}
                     opacity={opacity}
                 >
                     {/* Edge Halo to cleanly cut out intersecting lines */}
@@ -416,27 +238,24 @@ export default function NetworkGraph({
 
     // --- Render SVG Nodes ---
     const renderNodes = () => {
-        return nodes.map(node => {
-            const pos = layout.positions.get(node.id);
-            if (!pos) return null;
-
-            // Focus + Context dimming
-            let isNodeInHoveredFam = false;
-            if (hoveredFamId) {
-                const fam = layout.families.get(hoveredFamId);
-                if (fam) {
-                    // Node is highlighted if it's Parent 1, Parent 2, or any of the children
-                    isNodeInHoveredFam = 
-                        fam.parent1 === node.id || 
-                        fam.parent2 === node.id || 
-                        fam.children.includes(node.id);
+        // Collect all nodes interacting currently with the hovered family to implement focus + context dimming
+        let hoveredNodes = new Set<string>();
+        if (hoveredFamId) {
+            edges.forEach(e => {
+                if (e.fam_id === hoveredFamId) {
+                    hoveredNodes.add(e.source);
+                    hoveredNodes.add(e.target);
                 }
-            }
+            });
+        }
+
+        return nodes.map((node, idx) => {
+            const isNodeInHoveredFam = hoveredNodes.has(node.id);
             const nodeOpacity = (hoveredFamId && !isNodeInHoveredFam) ? 0.3 : 1;
 
             const isSel = selectedId === node.id;
             const col = genderColor(node.gender);
-            const nameLines = wrapText(node.label, 13);
+            const nameLines = wrapText(node.label || '', 13);
             const years = node.birth_year != null ? `${node.birth_year} — ${node.death_year ?? '?'}` : null;
             
             const lineH = 13;
@@ -444,10 +263,14 @@ export default function NetworkGraph({
             const yearsY = nameStartY + nameLines.length * lineH + 6;
             const cardH = Math.max(NODE_H, yearsY + (years ? 14 : 4));
 
+            // Default to 0 if coordinate fields missing
+            const nx = node.x ?? 0;
+            const ny = node.y ?? 0;
+
             return (
-                <g key={node.id} className="nc" 
+                <g key={node.id || `node-${idx}`} className="nc" 
                     style={{ cursor: 'pointer', transition: 'opacity 0.3s' }}
-                    transform={`translate(${pos.x},${pos.y})`}
+                    transform={`translate(${nx - NODE_W / 2}, ${ny - NODE_H / 2})`}
                     opacity={nodeOpacity}
                 >
                     <rect x={2} y={3} width={NODE_W} height={cardH} rx={10} fill="rgba(0,0,0,0.10)" />
@@ -464,7 +287,7 @@ export default function NetworkGraph({
                     <circle cx={NODE_W / 2} cy={28} r={16} fill={`${col}18`} onClick={() => onNodeSelect(isSel ? null : node.id)} />
                     <circle cx={NODE_W / 2} cy={28} r={10} fill={`${col}30`} onClick={() => onNodeSelect(isSel ? null : node.id)} />
                     <text x={NODE_W / 2} y={33} textAnchor="middle" fontSize={11} fontWeight="700" fill={col} fontFamily="Georgia,serif" style={{ pointerEvents: 'none' }}>
-                        {node.label.charAt(0)}
+                        {node.label ? node.label.charAt(0) : '?'}
                     </text>
 
                     {nameLines.map((line, li) => (
