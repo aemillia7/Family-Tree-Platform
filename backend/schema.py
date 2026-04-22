@@ -10,6 +10,8 @@ class NetworkNode(BaseModel):
     last_name: Optional[str] = None
     birth_year: Optional[int] = None
     death_year: Optional[int] = None
+    x: Optional[float] = None
+    y: Optional[float] = None
 
 class UserLogin(BaseModel):
     """
@@ -23,6 +25,8 @@ class NetworkEdge(BaseModel):
     source: str
     target: str
     type: str
+    points: Optional[List[dict]] = None
+    fam_id: Optional[str] = None
 
 class NetworkResponse(BaseModel):
     nodes: List[NetworkNode]
