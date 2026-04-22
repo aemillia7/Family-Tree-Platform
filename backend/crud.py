@@ -139,6 +139,7 @@ def get_child_links_by_person(db: Session, person_id: uuid.UUID) -> list[FamilyC
 
 # --- Network Graph ---
 
+
 def get_all_persons(db: Session, branch_id: str = None):
     """Fetch all persons for the network graph visualization, optionally filtered by branch."""
     query = db.query(Person)
