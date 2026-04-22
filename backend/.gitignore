@@ -9,3 +9,5 @@ __pycache__/
 # Ignore all logs
 logs/
 *.log
+
+core
