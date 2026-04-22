@@ -140,15 +140,15 @@ export default function App() {
     }
 
     const handleCreateBranch = async () => {
-        // 1. Check: Sind alle Daten im State vorhanden?
-        if (!authToken) { alert("Fehler: Nicht eingeloggt"); return; }
-        if (!activeBranchId) { alert("Fehler: Kein Branch im Dropdown ausgewählt"); return; }
-        if (!newBranchName.trim()) { alert("Bitte gib einen Namen für den Branch ein"); return; }
+        // 1. Check: Is all data available in state?
+        if (!authToken) { alert("Error: Not logged in"); return; }
+        if (!activeBranchId) { alert("Error: No branch selected in dropdown"); return; }
+        if (!newBranchName.trim()) { alert("Please enter a name for the branch"); return; }
         
-        // 2. Check: Finden wir den dazugehörigen Tree?
+        // 2. Check: Can we find the associated tree?
         const currentTree = workspaces.find(ws => ws.branches.some(b => b.id === activeBranchId));
         if (!currentTree) { 
-            alert("Logik-Fehler: Der aktuelle Tree zum Branch " + activeBranchId + " wurde nicht gefunden."); 
+            alert("Logic error: The current tree for branch " + activeBranchId + " was not found."); 
             return; 
         }
 
@@ -178,9 +178,9 @@ export default function App() {
             setBranchType('copy'); // Reset to default
             
         } catch (err: any) {
-            // 4. Backend-Fehler sichtbar machen!
+            // 4. Make backend errors visible!
             console.error('Failed to create branch:', err);
-            alert("Backend API Fehler: " + err.message);
+            alert("Backend API error: " + err.message);
         }
     }
 
