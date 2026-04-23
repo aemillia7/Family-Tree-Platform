@@ -10,6 +10,7 @@ class NetworkNode(BaseModel):
     last_name: Optional[str] = None
     birth_year: Optional[int] = None
     death_year: Optional[int] = None
+    gender: Optional[str] = None
     x: Optional[float] = None
     y: Optional[float] = None
 
@@ -36,6 +37,7 @@ class PersonCreate(BaseModel):
     first_name: str
     last_name: str
     birth_year: int
+    death_year: Optional[int] = None 
     gender: str
     branch_id: str
 
@@ -43,6 +45,7 @@ class RelativeCreate(BaseModel):
     first_name: str
     last_name: str
     birth_year: int
+    death_year: Optional[int] = None
     gender: str
     branch_id: str
     relationship: Literal['spouse', 'child', 'parent', 'sibling', 'half_sibling']

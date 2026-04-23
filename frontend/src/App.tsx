@@ -1,12 +1,12 @@
 // Application Shell Component
 // Coordinates auth, data fetching, layout, and wires up all sub-components.
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
 import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
-import { login, register, fetchNetwork, createPerson, updatePerson, fetchWorkspaces, createTree, createBranch } from './api'
-import type { NetworkData, WorkspaceRead } from './api'
+import { login, register, fetchNetwork, createPerson, updatePerson, deletePerson, fetchWorkspaces, createTree, createBranch } from './api'
+import type { NetworkData, NetworkNode, WorkspaceRead } from './api'
 import LoginPage from './LoginPage'
 import landingBg    from './assets/background.jpg'
 import familyTreeImg from './assets/familyTree.png'
@@ -20,35 +20,73 @@ const C = {
     navActive:'#f5ead0',
     gold:     '#c9a84c',
     goldDark: '#9a7030',
+    sidebarBg:     '#fdf8ee',
+    sidebarBorder: '#d4c8a8',
+    text:          '#2a1e08',
+    sidebarMuted:  '#7a6840',
 }
 
+// ── Fully reset app state between accounts ────────────────────────
+const EMPTY_NETWORK: NetworkData = { nodes: [], edges: [] }
+
 export default function App() {
-    const [authToken,   setAuthToken]   = useState<string | null>(null)
-    const [showSplash,  setShowSplash]  = useState(true)
-    const [workspaces,  setWorkspaces]  = useState<WorkspaceRead[]>([])
-    const [activeBranchId, setActiveBranchId] = useState<string | null>(null)
-    const [networkData, setNetworkData] = useState<NetworkData>({ nodes: [], edges: [] })
-    const [selectedId,  setSelectedId]  = useState<string | null>(null)
-    const [showAdd,     setShowAdd]     = useState(false)
-    const [showEdit,    setShowEdit]    = useState(false)
-    const [showCreateTree, setShowCreateTree] = useState(false)
-    const [newTreeName, setNewTreeName] = useState('')
+    const [authToken,        setAuthToken]        = useState<string | null>(null)
+    const [authEmail,        setAuthEmail]        = useState<string>('')
+    const [showSplash,       setShowSplash]       = useState(true)
+    const [workspaces,       setWorkspaces]       = useState<WorkspaceRead[]>([])
+    const [activeBranchId,   setActiveBranchId]   = useState<string | null>(null)
+    const [networkData,      setNetworkData]      = useState<NetworkData>(EMPTY_NETWORK)
+    const [selectedId,       setSelectedId]       = useState<string | null>(null)
+    const [showAdd,          setShowAdd]          = useState(false)
+    const [showEdit,         setShowEdit]         = useState(false)
+    const [showCreateTree,   setShowCreateTree]   = useState(false)
+    const [newTreeName,      setNewTreeName]      = useState('')
     const [showCreateBranch, setShowCreateBranch] = useState(false)
-    const [newBranchName, setNewBranchName] = useState('')
-    const [branchType, setBranchType] = useState<'empty' | 'copy'>('copy')
-    const [isLoading,   setIsLoading]   = useState(true)
+    const [newBranchName,    setNewBranchName]    = useState('')
+    const [branchType,       setBranchType]       = useState<'empty' | 'copy'>('copy')
+    const [isLoading,        setIsLoading]        = useState(true)
+
+    // ── Account popup and search state ─────────────────────────────
+    const [showUserPopup,  setShowUserPopup]  = useState(false)
+    const [searchQuery,    setSearchQuery]    = useState('')
+    const [searchResults,  setSearchResults]  = useState<NetworkNode[]>([])
+    const searchRef = useRef<HTMLDivElement>(null)
+
+    // ── Clear all data state, called on login and logout ───────────
+    const clearAppState = () => {
+        setNetworkData(EMPTY_NETWORK)
+        setWorkspaces([])
+        setActiveBranchId(null)
+        setSelectedId(null)
+        setShowAdd(false)
+        setShowEdit(false)
+        setSearchQuery('')
+        setSearchResults([])
+        setShowUserPopup(false)
+    }
 
     // ── Login ──────────────────────────────────────────────────────
     const handleLogin = async (email: string, password: string) => {
+        clearAppState()
         const token = await login(email, password)
         setAuthToken(token)
+        setAuthEmail(email)
     }
 
     // ── Register then auto-login ───────────────────────────────────
     const handleRegister = async (username: string, email: string, password: string) => {
+        clearAppState()
         await register(username, email, password)
         const token = await login(email, password)
         setAuthToken(token)
+        setAuthEmail(email)
+    }
+
+    // ── Logout ─────────────────────────────────────────────────────
+    const handleLogout = () => {
+        clearAppState()
+        setAuthToken(null)
+        setAuthEmail('')
     }
 
     // ── Fetch workspaces ───────────────────────────────────────────
@@ -91,6 +129,33 @@ export default function App() {
 
     useEffect(() => { loadGraph() }, [loadGraph])
 
+    // ── Search ─────────────────────────────────────────────────────
+    useEffect(() => {
+        if (!searchQuery.trim()) { setSearchResults([]); return }
+        const q = searchQuery.toLowerCase()
+        setSearchResults(
+            networkData.nodes.filter(n => n.label.toLowerCase().includes(q)).slice(0, 8)
+        )
+    }, [searchQuery, networkData.nodes])
+
+    // Close search dropdown when clicking outside
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+                setSearchResults([])
+                setSearchQuery('')
+            }
+        }
+        document.addEventListener('mousedown', handler)
+        return () => document.removeEventListener('mousedown', handler)
+    }, [])
+
+    const handleSearchSelect = (node: NetworkNode) => {
+        setSelectedId(node.id)
+        setSearchResults([])
+        setSearchQuery('')
+    }
+
     // ── Add person ─────────────────────────────────────────────────
     const handleAddPerson = async (payload: {
         first_name: string; last_name: string
@@ -101,7 +166,6 @@ export default function App() {
         child_type?: string
     }) => {
         if (!authToken || !activeBranchId) throw new Error('Not authenticated')
-        // Automatically override branch_id with the active one ensuring context safety
         const finalPayload = { ...payload, branch_id: activeBranchId }
         await createPerson(finalPayload, selectedId, authToken)
         await loadGraph()
@@ -111,11 +175,23 @@ export default function App() {
     const handleEditPerson = async (payload: {
         first_name: string; last_name: string
         birth_year: number | null; gender: string
-        details?: Record<string, any> 
+        details?: Record<string, any>
     }) => {
         if (!authToken || !selectedId) throw new Error('Not authenticated')
         await updatePerson(selectedId, payload, authToken)
         await loadGraph()
+    }
+
+    // ── Delete person ──────────────────────────────────────────────
+    const handleDeletePerson = async () => {
+        if (!authToken || !selectedId) return
+        try {
+            await deletePerson(selectedId, authToken)
+            setSelectedId(null)
+            await loadGraph()
+        } catch (err) {
+            console.error('Failed to delete person:', err)
+        }
     }
 
     // ── Create tree ────────────────────────────────────────────────
@@ -123,15 +199,10 @@ export default function App() {
         if (!authToken || !newTreeName.trim()) return
         try {
             const newTree = await createTree({ name: newTreeName.trim() }, authToken)
-            // Append the new tree to the workspaces state
             setWorkspaces(prev => [...prev, newTree])
-            
-            // Instantly switch context by setting the active branch to the newly created master branch
             if (newTree.branches && newTree.branches.length > 0) {
                 setActiveBranchId(newTree.branches[0].id)
             }
-            
-            // Close the modal and reset the input
             setShowCreateTree(false)
             setNewTreeName('')
         } catch (err) {
@@ -139,52 +210,36 @@ export default function App() {
         }
     }
 
+    // ── Create branch ──────────────────────────────────────────────
     const handleCreateBranch = async () => {
-        // 1. Check: Is all data available in state?
-        if (!authToken) { alert("Error: Not logged in"); return; }
-        if (!activeBranchId) { alert("Error: No branch selected in dropdown"); return; }
-        if (!newBranchName.trim()) { alert("Please enter a name for the branch"); return; }
-        
-        // 2. Check: Can we find the associated tree?
-        const currentTree = workspaces.find(ws => ws.branches.some(b => b.id === activeBranchId));
-        if (!currentTree) { 
-            alert("Logic error: The current tree for branch " + activeBranchId + " was not found."); 
-            return; 
-        }
+        if (!authToken) { alert('Error: Not logged in'); return }
+        if (!activeBranchId) { alert('Error: No branch selected'); return }
+        if (!newBranchName.trim()) { alert('Please enter a name for the branch'); return }
+
+        const currentTree = workspaces.find(ws => ws.branches.some(b => b.id === activeBranchId))
+        if (!currentTree) { alert('Could not find the current tree'); return }
 
         try {
-            // Log the selected branch type for future backend API integration
-            console.log("Branch Type selected:", branchType, "Copying from:", activeBranchId);
+            const payload: { name: string; copy_from?: string } = { name: newBranchName.trim() }
+            if (branchType === 'copy') payload.copy_from = activeBranchId
 
-            // Set up payload with optional copy_from based on user selection
-            const payload: { name: string; copy_from?: string } = { name: newBranchName.trim() };
-            if (branchType === 'copy') {
-                payload.copy_from = activeBranchId;
-            }
-
-            // 3. API Call
-            const newBranch = await createBranch(currentTree.id, payload, authToken);
-            
-            // Immutably update the workspaces state
-            setWorkspaces(prev => prev.map(ws => 
-                ws.id === currentTree.id 
-                    ? { ...ws, branches: [...ws.branches, newBranch] } 
+            const newBranch = await createBranch(currentTree.id, payload, authToken)
+            setWorkspaces(prev => prev.map(ws =>
+                ws.id === currentTree.id
+                    ? { ...ws, branches: [...ws.branches, newBranch] }
                     : ws
-            ));
-            
-            setActiveBranchId(newBranch.id);
-            setShowCreateBranch(false);
-            setNewBranchName('');
-            setBranchType('copy'); // Reset to default
-            
+            ))
+            setActiveBranchId(newBranch.id)
+            setShowCreateBranch(false)
+            setNewBranchName('')
+            setBranchType('copy')
         } catch (err: any) {
-            // 4. Make backend errors visible!
-            console.error('Failed to create branch:', err);
-            alert("Backend API error: " + err.message);
+            console.error('Failed to create branch:', err)
+            alert('Error: ' + err.message)
         }
     }
 
-    const selectedNode = networkData.nodes.find(n => n.id === selectedId) ?? null
+    const selectedNode: NetworkNode | null = networkData.nodes.find(n => n.id === selectedId) ?? null
 
     // ── Splash screen ──────────────────────────────────────────────
     if (showSplash) {
@@ -251,30 +306,23 @@ export default function App() {
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: C.goldDark,
                     }}>
-                        {
-                            <img src={treeLogo} style={{width:'100%',height:'100%',objectFit:'cover'}} />
-                        }
+                        <img src={treeLogo} style={{width:'100%',height:'100%',objectFit:'cover'}} />
                     </div>
                     <div style={{
                         fontWeight: 700, fontSize: 17, color: C.navActive,
-                        display: 'flex', alignItems: 'center', gap: 12
+                        display: 'flex', alignItems: 'center', gap: 12,
                     }}>
                         Ancestral Heritage
-                        
+
                         {/* Workspace Selector Dropdown */}
                         <select
                             value={activeBranchId || ''}
                             onChange={e => setActiveBranchId(e.target.value)}
                             style={{
-                                background: 'transparent',
-                                color: C.gold,
-                                border: `1px solid ${C.navMuted}`,
-                                borderRadius: 4,
-                                padding: '4px 8px',
-                                fontSize: 14,
-                                fontFamily: 'Georgia, serif',
-                                cursor: 'pointer',
-                                outline: 'none'
+                                background: 'transparent', color: C.gold,
+                                border: `1px solid ${C.navMuted}`, borderRadius: 4,
+                                padding: '4px 8px', fontSize: 14,
+                                fontFamily: 'Georgia, serif', cursor: 'pointer', outline: 'none',
                             }}
                             disabled={isLoading || workspaces.length === 0}
                         >
@@ -294,20 +342,16 @@ export default function App() {
                                 ))
                             )}
                         </select>
-                        
+
                         {/* Create Branch Button */}
                         <button
                             onClick={() => setShowCreateBranch(true)}
                             disabled={workspaces.length === 0}
                             style={{
-                                background: 'transparent',
-                                border: `1px solid ${C.navMuted}`,
-                                borderRadius: 4,
-                                color: C.navMuted,
-                                fontSize: 12,
-                                padding: '4px 8px',
-                                cursor: workspaces.length === 0 ? 'not-allowed' : 'pointer',
-                                fontFamily: 'Georgia, serif'
+                                background: 'transparent', border: `1px solid ${C.navMuted}`,
+                                borderRadius: 4, color: C.navMuted, fontSize: 12,
+                                padding: '4px 8px', cursor: workspaces.length === 0 ? 'not-allowed' : 'pointer',
+                                fontFamily: 'Georgia, serif',
                             }}>
                             + Branch
                         </button>
@@ -322,19 +366,70 @@ export default function App() {
                 }}>Tree</button>
 
                 <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
-                    {/* Search */}
-                    <div style={{
-                        display: 'flex', alignItems: 'center', gap: 8,
-                        background: 'rgba(0,0,0,0.3)', borderRadius: 20, padding: '6px 16px',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                    }}>
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
-                            stroke={C.navMuted} strokeWidth="1.6" strokeLinecap="round">
-                            <circle cx="5.5" cy="5.5" r="4" />
-                            <line x1="9" y1="9" x2="13" y2="13" />
-                        </svg>
-                        <span style={{ fontSize: 13, color: C.navMuted }}>Search ancestors…</span>
+
+                    {/* Search bar with dropdown */}
+                    <div ref={searchRef} style={{ position: 'relative' }}>
+                        <div style={{
+                            display: 'flex', alignItems: 'center', gap: 8,
+                            background: 'rgba(0,0,0,0.3)', borderRadius: 20, padding: '6px 16px',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                        }}>
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+                                stroke={C.navMuted} strokeWidth="1.6" strokeLinecap="round">
+                                <circle cx="5.5" cy="5.5" r="4" />
+                                <line x1="9" y1="9" x2="13" y2="13" />
+                            </svg>
+                            <input
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                                placeholder="Search ancestors…"
+                                style={{
+                                    background: 'none', border: 'none', outline: 'none',
+                                    color: C.navActive, fontSize: 13, width: 160,
+                                    fontFamily: 'Georgia, serif',
+                                }}
+                            />
+                            {searchQuery && (
+                                <button onClick={() => { setSearchQuery(''); setSearchResults([]) }}
+                                    style={{ background: 'none', border: 'none', color: C.navMuted, cursor: 'pointer', fontSize: 14, padding: 0 }}>
+                                    ✕
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Search results dropdown */}
+                        {searchResults.length > 0 && (
+                            <div style={{
+                                position: 'absolute', top: '110%', right: 0,
+                                background: C.sidebarBg, borderRadius: 10,
+                                boxShadow: '0 8px 30px rgba(0,0,0,0.25)',
+                                border: `1px solid ${C.sidebarBorder}`,
+                                minWidth: 240, zIndex: 100, overflow: 'hidden',
+                            }}>
+                                {searchResults.map(node => (
+                                    <div key={node.id}
+                                        onClick={() => handleSearchSelect(node)}
+                                        style={{
+                                            padding: '10px 14px', cursor: 'pointer',
+                                            borderBottom: `1px solid ${C.sidebarBorder}`,
+                                            color: C.text, fontSize: 14,
+                                            fontFamily: 'Georgia, serif',
+                                        }}
+                                        onMouseEnter={e => (e.currentTarget.style.background = '#f0e8d8')}
+                                        onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                                    >
+                                        <div style={{ fontWeight: 600 }}>{node.label}</div>
+                                        {node.birth_year && (
+                                            <div style={{ fontSize: 11, color: C.sidebarMuted, marginTop: 2 }}>
+                                                b. {node.birth_year}{node.death_year ? ` — d. ${node.death_year}` : ''}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
+
                     {/* Add Tree Button */}
                     <button
                         onClick={() => setShowCreateTree(true)}
@@ -342,27 +437,62 @@ export default function App() {
                             background: C.goldDark, border: 'none',
                             borderRadius: 20, color: '#fff',
                             fontSize: 12, cursor: 'pointer', padding: '6px 12px',
-                            fontFamily: 'Georgia, serif', fontWeight: 'bold'
+                            fontFamily: 'Georgia, serif', fontWeight: 'bold',
                         }}>
                         + New Tree
                     </button>
-                    <span style={{ fontSize: 21, color: C.navMuted, cursor: 'pointer' }}>⚙️</span>
-                    {/* Log out (temporary, will move to account popup once/if implemented) */}
-                    <button
-                        onClick={() => setAuthToken(null)}
-                        style={{
-                            background: 'none', border: `1px solid ${C.navMuted}`,
-                            borderRadius: 8, color: C.navMuted,
-                            fontSize: 12, cursor: 'pointer', padding: '6px 12px',
-                            fontFamily: 'Georgia, serif',
-                        }}>
-                        Log out
-                    </button>
-                    <div style={{
-                        width: 36, height: 36, borderRadius: '50%',
-                        background: C.goldDark, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 15, fontWeight: 700, color: '#fff', cursor: 'pointer',
-                    }}>A</div>
+
+                    {/* User avatar that opens account popup */}
+                    <div style={{ position: 'relative' }}>
+                        <div
+                            onClick={() => setShowUserPopup(v => !v)}
+                            style={{
+                                width: 36, height: 36, borderRadius: '50%',
+                                background: C.goldDark, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                fontSize: 15, fontWeight: 700, color: '#fff', cursor: 'pointer',
+                                border: showUserPopup ? `2px solid ${C.gold}` : '2px solid transparent',
+                            }}>
+                            {authEmail ? authEmail.charAt(0).toUpperCase() : 'A'}
+                        </div>
+
+                        {/* Account popup */}
+                        {showUserPopup && (
+                            <div style={{
+                                position: 'absolute', top: '120%', right: 0,
+                                background: C.sidebarBg, borderRadius: 12,
+                                boxShadow: '0 8px 30px rgba(0,0,0,0.25)',
+                                border: `1px solid ${C.sidebarBorder}`,
+                                width: 220, zIndex: 100, overflow: 'hidden',
+                            }}>
+                                <div style={{ height: 4, background: C.gold }} />
+                                <div style={{ padding: '16px 16px 8px' }}>
+                                    <div style={{
+                                        width: 44, height: 44, borderRadius: '50%',
+                                        background: C.goldDark,
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        fontSize: 18, fontWeight: 700, color: '#fff', marginBottom: 10,
+                                    }}>
+                                        {authEmail ? authEmail.charAt(0).toUpperCase() : 'A'}
+                                    </div>
+                                    <div style={{ fontSize: 13, color: C.text, fontWeight: 600, fontFamily: 'Georgia, serif' }}>
+                                        {authEmail}
+                                    </div>
+                                </div>
+                                <div style={{ height: 1, background: C.sidebarBorder, margin: '8px 0' }} />
+                                <div style={{ padding: '4px 8px 12px' }}>
+                                    <button
+                                        onClick={handleLogout}
+                                        style={{
+                                            width: '100%', padding: '9px', borderRadius: 8, fontSize: 13,
+                                            fontFamily: 'Georgia, serif', background: 'none', color: '#8a3a3a',
+                                            border: '1px solid rgba(138,58,58,0.25)', cursor: 'pointer', textAlign: 'left',
+                                        }}>
+                                        ← Log out
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -372,10 +502,12 @@ export default function App() {
                 {/* Person sidebar */}
                 {selectedNode && !showAdd && !showEdit && (
                     <PersonSidebar
+                        key={selectedNode.id}
                         node={selectedNode}
                         onClose={() => setSelectedId(null)}
                         onAddMember={() => setShowAdd(true)}
                         onEdit={() => setShowEdit(true)}
+                        onDelete={handleDeletePerson}
                     />
                 )}
 
@@ -390,7 +522,7 @@ export default function App() {
                         if (!id) { setShowAdd(false); setShowEdit(false) }
                     }}
                     onPlusClick={id => { setSelectedId(id); setShowAdd(true) }}
-                    onAddFirstPerson={() => { setSelectedId(null); setShowAdd(true); }}
+                    onAddFirstPerson={() => { setSelectedId(null); setShowAdd(true) }}
                 />
             </div>
 
@@ -418,38 +550,25 @@ export default function App() {
             {showCreateTree && (
                 <div style={{
                     position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
                 }}>
                     <div style={{
                         background: '#1a2e1a', padding: 24, borderRadius: 8, width: 300,
-                        display: 'flex', flexDirection: 'column', gap: 16, border: `1px solid ${C.goldDark}`
+                        display: 'flex', flexDirection: 'column', gap: 16, border: `1px solid ${C.goldDark}`,
                     }}>
                         <h3 style={{ margin: 0, color: '#fff', fontSize: 18 }}>Create New Tree</h3>
-                        <input 
-                            type="text" 
-                            placeholder="Tree Name" 
-                            value={newTreeName}
+                        <input
+                            type="text" placeholder="Tree Name" value={newTreeName}
                             onChange={e => setNewTreeName(e.target.value)}
-                            style={{ 
-                                padding: 8, borderRadius: 4, border: '1px solid #4a634a',
-                                background: '#122012', color: '#fff'
-                            }}
+                            style={{ padding: 8, borderRadius: 4, border: '1px solid #4a634a', background: '#122012', color: '#fff' }}
                         />
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                            <button 
-                                onClick={() => { setShowCreateTree(false); setNewTreeName(''); }} 
-                                style={{ 
-                                    padding: '6px 12px', background: 'none', border: '1px solid rgba(255,255,255,0.2)', 
-                                    color: '#ccc', borderRadius: 4, cursor: 'pointer' 
-                                }}>
+                            <button onClick={() => { setShowCreateTree(false); setNewTreeName('') }}
+                                style={{ padding: '6px 12px', background: 'none', border: '1px solid rgba(255,255,255,0.2)', color: '#ccc', borderRadius: 4, cursor: 'pointer' }}>
                                 Cancel
                             </button>
-                            <button 
-                                onClick={handleCreateTree} 
-                                style={{ 
-                                    padding: '6px 12px', background: C.gold, color: '#fff', 
-                                    border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' 
-                                }}>
+                            <button onClick={handleCreateTree}
+                                style={{ padding: '6px 12px', background: C.gold, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' }}>
                                 Create
                             </button>
                         </div>
@@ -461,72 +580,40 @@ export default function App() {
             {showCreateBranch && (
                 <div style={{
                     position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
                 }}>
                     <div style={{
                         background: '#1a2e1a', padding: 24, borderRadius: 8, width: 300,
-                        display: 'flex', flexDirection: 'column', gap: 16, border: `1px solid ${C.goldDark}`
+                        display: 'flex', flexDirection: 'column', gap: 16, border: `1px solid ${C.goldDark}`,
                     }}>
                         <h3 style={{ margin: 0, color: '#fff', fontSize: 18 }}>Create New Branch</h3>
-                        <input 
-                            type="text" 
-                            placeholder="Branch Name" 
-                            value={newBranchName}
+                        <input
+                            type="text" placeholder="Branch Name" value={newBranchName}
                             onChange={e => setNewBranchName(e.target.value)}
-                            style={{ 
-                                padding: 8, borderRadius: 4, border: '1px solid #4a634a',
-                                background: '#122012', color: '#fff'
-                            }}
+                            style={{ padding: 8, borderRadius: 4, border: '1px solid #4a634a', background: '#122012', color: '#fff' }}
                         />
-
-                        {/* Branch Type Selection */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                             <div style={{ display: 'flex', gap: 16 }}>
                                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ccc', fontSize: 14, cursor: 'pointer' }}>
-                                    <input 
-                                        type="radio" 
-                                        name="branchType" 
-                                        value="copy" 
-                                        checked={branchType === 'copy'} 
-                                        onChange={() => setBranchType('copy')}
-                                        style={{ accentColor: C.gold }}
-                                    />
+                                    <input type="radio" name="branchType" value="copy" checked={branchType === 'copy'} onChange={() => setBranchType('copy')} style={{ accentColor: C.gold }} />
                                     Copy current branch
                                 </label>
                                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ccc', fontSize: 14, cursor: 'pointer' }}>
-                                    <input 
-                                        type="radio" 
-                                        name="branchType" 
-                                        value="empty" 
-                                        checked={branchType === 'empty'} 
-                                        onChange={() => setBranchType('empty')}
-                                        style={{ accentColor: C.gold }}
-                                    />
+                                    <input type="radio" name="branchType" value="empty" checked={branchType === 'empty'} onChange={() => setBranchType('empty')} style={{ accentColor: C.gold }} />
                                     Start empty
                                 </label>
                             </div>
                             <span style={{ fontSize: 12, color: C.navMuted, fontStyle: 'italic' }}>
-                                {branchType === 'copy' 
-                                    ? "Clones all people and relations into a new workspace." 
-                                    : "Starts with a completely blank canvas."}
+                                {branchType === 'copy' ? 'Clones all people and relations into a new workspace.' : 'Starts with a completely blank canvas.'}
                             </span>
                         </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                            <button 
-                                onClick={() => { setShowCreateBranch(false); setNewBranchName(''); setBranchType('copy'); }} 
-                                style={{ 
-                                    padding: '6px 12px', background: 'none', border: '1px solid rgba(255,255,255,0.2)', 
-                                    color: '#ccc', borderRadius: 4, cursor: 'pointer' 
-                                }}>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                            <button onClick={() => { setShowCreateBranch(false); setNewBranchName(''); setBranchType('copy') }}
+                                style={{ padding: '6px 12px', background: 'none', border: '1px solid rgba(255,255,255,0.2)', color: '#ccc', borderRadius: 4, cursor: 'pointer' }}>
                                 Cancel
                             </button>
-                            <button 
-                                onClick={handleCreateBranch} 
-                                style={{ 
-                                    padding: '6px 12px', background: C.gold, color: '#fff', 
-                                    border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' 
-                                }}>
+                            <button onClick={handleCreateBranch}
+                                style={{ padding: '6px 12px', background: C.gold, color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' }}>
                                 Create
                             </button>
                         </div>

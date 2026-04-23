@@ -151,6 +151,7 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
             label=f"{get_val(p, 'given_name', '')} {get_val(p, 'surname', '')}".strip() or "Unknown Person",
             first_name=get_val(p, 'given_name'),
             last_name=get_val(p, 'surname'),
+            gender=get_val(p, 'gender'),
             birth_year=json_data.get('birth_year') if isinstance(json_data, dict) else None,
             death_year=json_data.get('death_year') if isinstance(json_data, dict) else None,
             x=round(x, 2),

@@ -34,6 +34,7 @@ def clear_database(session):
     """
     Deletes all tables content in the correct Foreign Key order to avoid constraint errors.
     """
+    session.query(TreePermission).delete()
     session.query(FamilyChildLink).delete()
     session.query(Family).delete()
     session.query(Person).delete()

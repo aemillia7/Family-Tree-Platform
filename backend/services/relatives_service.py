@@ -134,6 +134,7 @@ def process_new_relative(db: Session, target_id: str, relative_data: RelativeCre
             last_name=relative_data.last_name,
             gender=relative_data.gender,
             birth_year=relative_data.birth_year,
+            death_year=relative_data.death_year,
             branch_id=branch_uuid
         )
         
