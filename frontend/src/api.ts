@@ -1,7 +1,7 @@
 // API Client Component
 // All HTTP communication with the backend lives here.
 
-const BASE_URL = 'http://localhost:8000'
+const BASE_URL = 'http://193.219.42.55:8000'
 
 export interface NetworkNode {
     id: string
@@ -12,12 +12,16 @@ export interface NetworkNode {
     death_year?: number
     gender?: string
     bio?: string
+    x?: number
+    y?: number
 }
 
 export interface NetworkEdge {
     source: string
     target: string
     type: string
+    points?: { x: number; y: number }[]
+    fam_id?: string
 }
 
 export interface NetworkData {
@@ -113,7 +117,7 @@ export async function createPerson(
     target_id: string | null | undefined,
     token: string
 ): Promise<{ id: string; name: string }> {
-    const endpoint = target_id 
+    const endpoint = target_id
         ? `${BASE_URL}/persons/${target_id}/relatives`
         : `${BASE_URL}/persons/`
 
@@ -146,7 +150,23 @@ export async function updatePerson(
     return res.json()
 }
 
-export async function createTree(payload: { name: string; description?: string }, token: string): Promise<WorkspaceRead> {
+export async function deletePerson(
+    id: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(`${BASE_URL}/persons/${id}`, {
+        method: 'DELETE',
+        headers: {
+            'Authorization': `Bearer ${token}`,
+        },
+    })
+    if (!res.ok) throw new Error('Failed to delete person')
+}
+
+export async function createTree(
+    payload: { name: string; description?: string },
+    token: string
+): Promise<WorkspaceRead> {
     const res = await fetch(`${BASE_URL}/api/trees`, {
         method: 'POST',
         headers: {
@@ -159,7 +179,11 @@ export async function createTree(payload: { name: string; description?: string }
     return res.json()
 }
 
-export async function createBranch(treeId: string, payload: { name: string, copy_from?: string }, token: string): Promise<BranchRead> {
+export async function createBranch(
+    treeId: string,
+    payload: { name: string; copy_from?: string },
+    token: string
+): Promise<BranchRead> {
     const res = await fetch(`${BASE_URL}/api/trees/${treeId}/branches`, {
         method: 'POST',
         headers: {

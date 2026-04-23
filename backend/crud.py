@@ -40,7 +40,7 @@ def create_person(db: Session, person: PersonCreate):
         surname=person.last_name,
         gender=person.gender,
         branch_id=person.branch_id,
-        json_data={"birth_year": person.birth_year}
+        json_data={"birth_year": person.birth_year, "death_year": person.death_year}
     )
     db.add(new_person)
     db.commit()
@@ -89,14 +89,14 @@ def soft_delete_person(db: Session, person: Person):
     db.commit()
     return person
 
-def create_person_record(db: Session, first_name: str, last_name: str, gender: str, birth_year: int, branch_id: uuid.UUID) -> Person:
+def create_person_record(db: Session, first_name: str, last_name: str, gender: str, birth_year: int, branch_id: uuid.UUID, death_year: int = None) -> Person:
     """Create a new person record without committing the transaction."""
     new_person = Person(
         given_name=first_name,
         surname=last_name,
         gender=gender,
         branch_id=branch_id,
-        json_data={"birth_year": birth_year}
+        json_data={"birth_year": birth_year, "death_year": death_year}
     )
     db.add(new_person)
     db.flush()
@@ -142,7 +142,7 @@ def get_child_links_by_person(db: Session, person_id: uuid.UUID) -> list[FamilyC
 
 def get_all_persons(db: Session, branch_id: str = None):
     """Fetch all persons for the network graph visualization, optionally filtered by branch."""
-    query = db.query(Person)
+    query = db.query(Person).filter(Person.is_active == True)
     if branch_id:
         query = query.filter(Person.branch_id == branch_id)
         
