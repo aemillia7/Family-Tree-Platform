@@ -1,6 +1,7 @@
 // NetworkGraph.tsx
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import type { NetworkNode, NetworkEdge } from './api';
+import { isUnknown } from './api';
 import graphBg from './assets/graph_bg.png';
 
 const NODE_W = 148;
@@ -33,6 +34,9 @@ const C = {
     male: '#3a5c8a',
     female: '#8a3a5c',
     neutral: '#6b5520',
+    unknownCard: '#f0f0f0',
+    unknownBorder: '#aaaaaa',
+    unknownText: '#888888',
     linkColor: '#1a1208',
     text: '#1e1408',
     textSub: '#7a6030',
@@ -59,6 +63,7 @@ export default function NetworkGraph({
     nodes, edges, selectedId, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson
 }: NetworkGraphProps) {
     const [hoveredFamId, setHoveredFamId] = useState<string | null>(null);
+    const [lockedFamId,  setLockedFamId]  = useState<string | null>(null); // Clicked-to-lock family
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const [scale, setScale] = useState(0.8);
     const [dragging, setDragging] = useState(false);
@@ -88,7 +93,7 @@ export default function NetworkGraph({
         const rect = containerRef.current.getBoundingClientRect();
         const mouseX = e.clientX - rect.left;
         const mouseY = e.clientY - rect.top;
-        const factor = e.deltaY > 0 ? 0.95 : 1.05;
+        const factor = e.deltaY > 0 ? 0.85 : 1.15;
         
         setScale(prev => {
             const next = Math.min(2.5, Math.max(0.1, prev * factor));
@@ -165,11 +170,13 @@ export default function NetworkGraph({
         });
 
         // --- Pass 2: Draw the Edges ---
-        const drawnFamilyBus = new Set<string>(); // Keep track of drawn vertical drop lines
+        const drawnFamilyBus = new Set<string>();
+
+        const activeFamId = lockedFamId ?? hoveredFamId;
 
         edges.forEach((edge, i) => {
-            const isHovered = hoveredFamId !== null && hoveredFamId === edge.fam_id;
-            const isFaded = hoveredFamId !== null && !isHovered;
+            const isHovered = activeFamId !== null && activeFamId === edge.fam_id;
+            const isFaded = activeFamId !== null && !isHovered;
             const isMarriage = edge.type === 'MARRIED_TO';
 
             let pathData = '';
@@ -205,7 +212,7 @@ export default function NetworkGraph({
                 }
             }
 
-            if (!pathData) return; // Skip if calculation failed
+            if (!pathData) return;
 
             const strokeColor = isHovered ? C.brownLight : C.linkColor;
             const strokeWidth = isMarriage ? (isHovered ? 8.5 : 7.5) : (isHovered ? 7.5 : 6.5);
@@ -213,9 +220,16 @@ export default function NetworkGraph({
 
             const pathElement = (
                 <g key={`edge-${i}`}
+                    data-edge="true"
                     onMouseEnter={() => edge.fam_id && setHoveredFamId(edge.fam_id)}
                     onMouseLeave={() => setHoveredFamId(null)}
-                    style={{ cursor: isMarriage ? 'pointer' : 'default', transition: 'opacity 0.3s' }}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        if (!edge.fam_id) return;
+                        // Toggle lock: clicking same family unlocks, clicking another locks it
+                        setLockedFamId(prev => prev === edge.fam_id ? null : edge.fam_id);
+                    }}
+                    style={{ cursor: 'pointer', transition: 'opacity 0.3s' }}
                     opacity={opacity}
                 >
                     {/* Edge Halo to cleanly cut out intersecting lines */}
@@ -238,11 +252,11 @@ export default function NetworkGraph({
 
     // --- Render SVG Nodes ---
     const renderNodes = () => {
-        // Collect all nodes interacting currently with the hovered family to implement focus + context dimming
+        const activeFamId = lockedFamId ?? hoveredFamId;
         let hoveredNodes = new Set<string>();
-        if (hoveredFamId) {
+        if (activeFamId) {
             edges.forEach(e => {
-                if (e.fam_id === hoveredFamId) {
+                if (e.fam_id === activeFamId) {
                     hoveredNodes.add(e.source);
                     hoveredNodes.add(e.target);
                 }
@@ -251,21 +265,65 @@ export default function NetworkGraph({
 
         return nodes.map((node, idx) => {
             const isNodeInHoveredFam = hoveredNodes.has(node.id);
-            const nodeOpacity = (hoveredFamId && !isNodeInHoveredFam) ? 0.3 : 1;
-
+            const nodeOpacity = (activeFamId && !isNodeInHoveredFam) ? 0.3 : 1;
             const isSel = selectedId === node.id;
+            const nx = node.x ?? 0;
+            const ny = node.y ?? 0;
+
+            // ── Unknown node ───────────────────────────────────────────────
+            if (isUnknown(node)) {
+                const cardH = NODE_H;
+                return (
+                    <g key={node.id || `node-${idx}`} className="nc"
+                        style={{ cursor: 'pointer', transition: 'opacity 0.3s' }}
+                        transform={`translate(${nx - NODE_W / 2}, ${ny - NODE_H / 2})`}
+                        opacity={nodeOpacity}
+                    >
+                        <rect x={2} y={3} width={NODE_W} height={cardH} rx={10} fill="rgba(0,0,0,0.06)" />
+                        <rect x={0} y={0} width={NODE_W} height={cardH} rx={10}
+                            fill={C.unknownCard}
+                            stroke={isSel ? '#666666' : C.unknownBorder}
+                            strokeWidth={isSel ? 2.5 : 1.5}
+                            strokeDasharray="5,3"
+                            onClick={() => onNodeSelect(isSel ? null : node.id)}
+                        />
+                        <text
+                            x={NODE_W / 2} y={cardH / 2 + 6}
+                            textAnchor="middle" fontSize={14} fontWeight="600"
+                            fill={C.unknownText} fontFamily="Georgia,serif"
+                            fontStyle="italic"
+                            style={{ pointerEvents: 'none' }}
+                        >
+                            Unknown
+                        </text>
+                        {isSel && (
+                            <rect x={-2} y={-2} width={NODE_W + 4} height={cardH + 4} rx={12}
+                                fill="none" stroke="#666666" strokeWidth={2} opacity={0.5}
+                                style={{ pointerEvents: 'none' }}
+                            />
+                        )}
+                        <g className="nc" style={{ cursor: 'pointer' }} onClick={e => { e.stopPropagation(); onPlusClick(node.id); }}>
+                            <circle cx={NODE_W / 2} cy={cardH} r={11} fill={C.unknownBorder} stroke={C.unknownCard} strokeWidth={2.5} />
+                            <text x={NODE_W / 2} y={cardH + 5} textAnchor="middle" fontSize={15} fontWeight="700" fill="#fff" fontFamily="system-ui,sans-serif" style={{ pointerEvents: 'none' }}>
+                                +
+                            </text>
+                        </g>
+                    </g>
+                );
+            }
+
+            // ── Normal node ───────────────────────────────────────────────
             const col = genderColor(node.gender);
             const nameLines = wrapText(node.label || '', 13);
-            const years = node.birth_year != null ? `${node.birth_year} — ${node.death_year ?? '?'}` : null;
+            const extractYear = (v?: string) => { if (!v) return null; const m = v.match(/\d{3,4}/); return m ? m[0] : null; }
+            const byStr = extractYear(node.birth_year)
+            const dyStr = extractYear(node.death_year)
+            const years = byStr ? `${byStr} — ${dyStr ?? '?'}` : null;
             
             const lineH = 13;
             const nameStartY = 56;
             const yearsY = nameStartY + nameLines.length * lineH + 6;
             const cardH = Math.max(NODE_H, yearsY + (years ? 14 : 4));
-
-            // Default to 0 if coordinate fields missing
-            const nx = node.x ?? 0;
-            const ny = node.y ?? 0;
 
             return (
                 <g key={node.id || `node-${idx}`} className="nc" 
@@ -298,7 +356,7 @@ export default function NetworkGraph({
                     ))}
 
                     {years && (
-                        <text x={NODE_W / 2} y={yearsY} textAnchor="middle" fontSize={8.5} fill={C.textSub} fontFamily="'Courier New',monospace" style={{ pointerEvents: 'none' }}>
+                        <text x={NODE_W / 2} y={yearsY} textAnchor="middle" fontSize={8.5} fill={C.textSub} fontFamily="Georgia,serif" style={{ pointerEvents: 'none' }}>
                             {years}
                         </text>
                     )}
@@ -329,15 +387,17 @@ export default function NetworkGraph({
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
             onMouseUp={onMouseUp}
-            // Safety net: resets dragging and hover when the mouse leaves the entire component
             onMouseLeave={() => {
                 onMouseUp();
                 setHoveredFamId(null);
             }}
-            // Resets selection and hover when clicking purely on the background
             onClick={(e) => {
-                if (e.target === e.currentTarget) {
+                const target = e.target as HTMLElement | SVGElement;
+                const clickedEdge = (target as SVGElement).closest?.('g[data-edge]');
+                const clickedNode = (target as SVGElement).closest?.('.nc');
+                if (!clickedEdge && !clickedNode) {
                     setHoveredFamId(null);
+                    setLockedFamId(null);
                     onNodeSelect(null);
                 }
             }}
@@ -387,7 +447,6 @@ export default function NetworkGraph({
                 <svg 
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} 
                     overflow="visible"
-                    // Correctly placed attribute to clear hover when leaving the graph area
                     onMouseLeave={() => setHoveredFamId(null)}
                 >
                     <g transform={`translate(${pan.x},${pan.y}) scale(${scale})`}>

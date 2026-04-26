@@ -92,8 +92,8 @@ interface LoginPageProps {
 export default function LoginPage({ onLogin, onRegister, onBack }: LoginPageProps) {
     const [mode,     setMode]     = useState<'login' | 'signup'>('login')
     const [username, setUsername] = useState('')
-    const [email,    setEmail]    = useState('admin@radvila-history.com')
-    const [password, setPassword] = useState('SecurePassword123!')
+    const [email,    setEmail]    = useState('')
+    const [password, setPassword] = useState('')
     const [confirm,  setConfirm]  = useState('')
     const [error,    setError]    = useState('')
     const [loading,  setLoading]  = useState(false)

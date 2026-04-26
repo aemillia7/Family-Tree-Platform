@@ -1,12 +1,14 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
-from models import  User
+from models import User
 import crud
 
-def verify_branch_permission(db: Session, branch_id: str, current_user: User):
+def verify_branch_permission(db: Session, branch_id: str, current_user: User, require_write: bool = False):
     """
-    Validates if the current user holds OWNER or EDITOR rights for the specified branch.
-    Raises an HTTP 403 or 404 exception if access is denied.
+    Validates if the current user has access to the specified branch.
+    
+    - Read access (require_write=False): OWNER, EDITOR, or VIEWER
+    - Write access (require_write=True): OWNER or EDITOR only
     """
     branch = crud.get_branch(db, branch_id)
     if not branch:
@@ -19,10 +21,17 @@ def verify_branch_permission(db: Session, branch_id: str, current_user: User):
         return branch
         
     tree_permission = crud.get_tree_permission(db, str(branch.tree_id), str(current_user.id))
-    if tree_permission and tree_permission.role in ['OWNER', 'EDITOR']:
-        return branch
-        
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN, 
-        detail="You do not have permission to modify records in this branch."
-    )
+
+    if not tree_permission:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="You do not have permission to access this branch."
+        )
+
+    if require_write and tree_permission.role not in ['OWNER', 'EDITOR']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="You do not have permission to modify records in this branch."
+        )
+
+    return branch

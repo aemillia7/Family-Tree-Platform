@@ -72,57 +72,35 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
         
         # Explicitly set label="" to suppress Graphviz "size too small for label" warnings,
         # since the backend only calculates geometric layout and the frontend handles text rendering.
-        G.add_node(p_id, width="1.54", height="1.14", shape="box", fixedsize="true", label="")
-        
-    network_edges: List[NetworkEdge] = []
-    added_edges_info = []
+        G.add_node(p_id, label="", shape="box", width="1.5", height="1.1")
     
-    # Family Anchors and alignments
+    added_edges_info = []
+    network_edges: List[NetworkEdge] = []
+
+    # Add family units as invisible anchor nodes, then connect parents and children
     for fam in families:
-        fam_id = get_val(fam, 'record_id', get_val(fam, 'id'))
-        if fam_id is None:
-            continue
-        fam_id = str(fam_id)
-        anchor_id = f"fam_{fam_id}"
-        
-        G.add_node(anchor_id, shape="point", width="0")
-        
-        # Safely extract parents depending on your data structure
-        partner1 = get_val(fam, 'partner1_id')
-        partner2 = get_val(fam, 'partner2_id')
-        
-        parent_ids = []
-        if partner1 is not None:
-            parent_ids.append(str(partner1))
-        if partner2 is not None:
-            parent_ids.append(str(partner2))
-        
-        # Spouse Alignment: Force spouses onto the same horizontal level
-        if len(parent_ids) == 2:
-            G.add_subgraph([parent_ids[0], parent_ids[1], anchor_id], rank="same", name=f"cluster_{fam_id}")
-            
-        for p_id in parent_ids:
-            G.add_edge(p_id, anchor_id, weight=1000, dir="none")
-            # Changed type to MARRIED_TO to match Frontend expectations
-            added_edges_info.append({"source": p_id, "target": anchor_id, "type": "MARRIED_TO", "fam_id": fam_id})
+        fam_id = str(get_val(fam, 'record_id', get_val(fam, 'id')))
+        p1_id = str(get_val(fam, 'partner1_id'))
+        p2_id = str(get_val(fam, 'partner2_id', None))
 
-    # Connect children to their respective family anchors
-    for link in child_links:
-        child_id = get_val(link, 'child_person_id', get_val(link, 'child_id'))
-        fam_id = get_val(link, 'family_id', get_val(link, 'fam_id'))
-        
-        if child_id is not None and fam_id is not None:
-            child_id = str(child_id)
-            fam_id = str(fam_id)
-            anchor_id = f"fam_{fam_id}"
-            
-            G.add_edge(anchor_id, child_id, weight=10)
-            # Changed type to CHILD_OF to match Frontend expectations
-            added_edges_info.append({"source": anchor_id, "target": child_id, "type": "CHILD_OF", "fam_id": fam_id})
+        G.add_node(fam_id, shape="point", width="0.01", height="0.01", label="")
 
-    # Verify that added_edges_info captured all expected links before routing
-    expected_edge_count = sum(len([p for p in (get_val(f, 'partner1_id'), get_val(f, 'partner2_id')) if p is not None]) for f in families) + len(child_links)
-    logger.info(f"Graph Layout generated {len(added_edges_info)} total edges (Expected: {expected_edge_count}).")
+        # Connect Partner 1 to family anchor
+        G.add_edge(p1_id, fam_id, style="invis", weight="10")
+        added_edges_info.append({"source": p1_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id})
+
+        # Connect Partner 2 to family anchor (if exists)
+        if p2_id and p2_id != "None":
+            G.add_edge(p2_id, fam_id, style="invis", weight="10")
+            added_edges_info.append({"source": p2_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id})
+
+    # Add child links
+    for cl in child_links:
+        fam_id = str(get_val(cl, 'family_id'))
+        child_id = str(get_val(cl, 'child_person_id'))
+
+        G.add_edge(fam_id, child_id, weight="5")
+        added_edges_info.append({"source": fam_id, "target": child_id, "type": "CHILD_OF", "fam_id": fam_id})
 
     # Execute graph layout using Dot
     G.layout(prog="dot")
@@ -146,14 +124,30 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
         
         json_data = get_val(p, 'json_data', {})
         
+        # Support both keys ("birth"/"death") and new keys ("birth_year"/"death_year").
+        # Store full date strings, extract integer year for node card display.
+        import re
+
+        def raw_date(val):
+            """Return value as string, or None."""
+            return str(val) if val is not None else None
+
+        if isinstance(json_data, dict):
+            raw_birth = json_data.get('birth_year') or json_data.get('birth')
+            raw_death = json_data.get('death_year') or json_data.get('death')
+            birth_year = raw_date(raw_birth)
+            death_year = raw_date(raw_death)
+        else:
+            birth_year = death_year = None
+
         network_nodes.append(NetworkNode(
             id=p_id,
             label=f"{get_val(p, 'given_name', '')} {get_val(p, 'surname', '')}".strip() or "Unknown Person",
             first_name=get_val(p, 'given_name'),
             last_name=get_val(p, 'surname'),
             gender=get_val(p, 'gender'),
-            birth_year=json_data.get('birth_year') if isinstance(json_data, dict) else None,
-            death_year=json_data.get('death_year') if isinstance(json_data, dict) else None,
+            birth_year=birth_year,
+            death_year=death_year,
             x=round(x, 2),
             y=round(y, 2)
         ))

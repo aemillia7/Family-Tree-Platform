@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
 import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
-import { login, register, fetchNetwork, createPerson, updatePerson, deletePerson, fetchWorkspaces, createTree, createBranch } from './api'
+import { login, register, fetchNetwork, createPerson, updatePerson, deletePerson, anonymisePerson, fetchWorkspaces, createTree, createBranch } from './api'
 import type { NetworkData, NetworkNode, WorkspaceRead } from './api'
 import LoginPage from './LoginPage'
 import landingBg    from './assets/background.jpg'
@@ -32,6 +32,7 @@ const EMPTY_NETWORK: NetworkData = { nodes: [], edges: [] }
 export default function App() {
     const [authToken,        setAuthToken]        = useState<string | null>(null)
     const [authEmail,        setAuthEmail]        = useState<string>('')
+    const [authUsername,     setAuthUsername]     = useState<string>('')
     const [showSplash,       setShowSplash]       = useState(true)
     const [workspaces,       setWorkspaces]       = useState<WorkspaceRead[]>([])
     const [activeBranchId,   setActiveBranchId]   = useState<string | null>(null)
@@ -51,6 +52,7 @@ export default function App() {
     const [searchQuery,    setSearchQuery]    = useState('')
     const [searchResults,  setSearchResults]  = useState<NetworkNode[]>([])
     const searchRef = useRef<HTMLDivElement>(null)
+    const userPopupRef = useRef<HTMLDivElement>(null)
 
     // ── Clear all data state, called on login and logout ───────────
     const clearAppState = () => {
@@ -63,6 +65,7 @@ export default function App() {
         setSearchQuery('')
         setSearchResults([])
         setShowUserPopup(false)
+        setAuthUsername('')
     }
 
     // ── Login ──────────────────────────────────────────────────────
@@ -71,6 +74,7 @@ export default function App() {
         const token = await login(email, password)
         setAuthToken(token)
         setAuthEmail(email)
+        setAuthUsername(email.split('@')[0])
     }
 
     // ── Register then auto-login ───────────────────────────────────
@@ -80,6 +84,7 @@ export default function App() {
         const token = await login(email, password)
         setAuthToken(token)
         setAuthEmail(email)
+        setAuthUsername(username)
     }
 
     // ── Logout ─────────────────────────────────────────────────────
@@ -87,6 +92,7 @@ export default function App() {
         clearAppState()
         setAuthToken(null)
         setAuthEmail('')
+        setAuthUsername('')
     }
 
     // ── Fetch workspaces ───────────────────────────────────────────
@@ -150,6 +156,17 @@ export default function App() {
         return () => document.removeEventListener('mousedown', handler)
     }, [])
 
+    // Close user popup when clicking outside
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (userPopupRef.current && !userPopupRef.current.contains(e.target as Node)) {
+                setShowUserPopup(false)
+            }
+        }
+        document.addEventListener('mousedown', handler)
+        return () => document.removeEventListener('mousedown', handler)
+    }, [])
+
     const handleSearchSelect = (node: NetworkNode) => {
         setSelectedId(node.id)
         setSearchResults([])
@@ -191,6 +208,18 @@ export default function App() {
             await loadGraph()
         } catch (err) {
             console.error('Failed to delete person:', err)
+        }
+    }
+
+    // ── Anonymise person (make unknown) ────────────────────────────
+    const handleAnonymisePerson = async () => {
+        if (!authToken || !selectedId) return
+        try {
+            await anonymisePerson(selectedId, authToken)
+            setSelectedId(null)
+            await loadGraph()
+        } catch (err) {
+            console.error('Failed to anonymise person:', err)
         }
     }
 
@@ -443,7 +472,7 @@ export default function App() {
                     </button>
 
                     {/* User avatar that opens account popup */}
-                    <div style={{ position: 'relative' }}>
+                    <div ref={userPopupRef} style={{ position: 'relative' }}>
                         <div
                             onClick={() => setShowUserPopup(v => !v)}
                             style={{
@@ -452,7 +481,7 @@ export default function App() {
                                 fontSize: 15, fontWeight: 700, color: '#fff', cursor: 'pointer',
                                 border: showUserPopup ? `2px solid ${C.gold}` : '2px solid transparent',
                             }}>
-                            {authEmail ? authEmail.charAt(0).toUpperCase() : 'A'}
+                            {authUsername ? authUsername.charAt(0).toUpperCase() : 'A'}
                         </div>
 
                         {/* Account popup */}
@@ -466,16 +495,23 @@ export default function App() {
                             }}>
                                 <div style={{ height: 4, background: C.gold }} />
                                 <div style={{ padding: '16px 16px 8px' }}>
-                                    <div style={{
-                                        width: 44, height: 44, borderRadius: '50%',
-                                        background: C.goldDark,
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        fontSize: 18, fontWeight: 700, color: '#fff', marginBottom: 10,
-                                    }}>
-                                        {authEmail ? authEmail.charAt(0).toUpperCase() : 'A'}
-                                    </div>
-                                    <div style={{ fontSize: 13, color: C.text, fontWeight: 600, fontFamily: 'Georgia, serif' }}>
-                                        {authEmail}
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                        <div style={{
+                                            width: 44, height: 44, borderRadius: '50%',
+                                            background: C.goldDark, flexShrink: 0,
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                            fontSize: 18, fontWeight: 700, color: '#fff',
+                                        }}>
+                                            {authUsername ? authUsername.charAt(0).toUpperCase() : 'A'}
+                                        </div>
+                                        <div>
+                                            <div style={{ fontSize: 14, color: '#000000', fontWeight: 700, fontFamily: 'Georgia, serif' }}>
+                                                {authUsername || authEmail.split('@')[0]}
+                                            </div>
+                                            <div style={{ fontSize: 12, color: C.goldDark, fontFamily: 'Georgia, serif', marginTop: 2 }}>
+                                                {authEmail}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div style={{ height: 1, background: C.sidebarBorder, margin: '8px 0' }} />
@@ -483,9 +519,10 @@ export default function App() {
                                     <button
                                         onClick={handleLogout}
                                         style={{
-                                            width: '100%', padding: '9px', borderRadius: 8, fontSize: 13,
-                                            fontFamily: 'Georgia, serif', background: 'none', color: '#8a3a3a',
-                                            border: '1px solid rgba(138,58,58,0.25)', cursor: 'pointer', textAlign: 'left',
+                                            width: '100%', padding: '7px 10px', borderRadius: 6, fontSize: 12,
+                                            fontFamily: 'Georgia, serif', background: 'rgba(138,58,58,0.10)',
+                                            color: '#8a3a3a', border: '1px solid rgba(138,58,58,0.35)',
+                                            cursor: 'pointer', textAlign: 'left', fontWeight: 700,
                                         }}>
                                         ← Log out
                                     </button>
@@ -508,6 +545,7 @@ export default function App() {
                         onAddMember={() => setShowAdd(true)}
                         onEdit={() => setShowEdit(true)}
                         onDelete={handleDeletePerson}
+                        onAnonymise={handleAnonymisePerson}
                     />
                 )}
 
