@@ -83,6 +83,28 @@ def update_person(
         db.rollback()
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update person.")
 
+@router.post("/{person_id}/anonymise", status_code=status.HTTP_200_OK)
+def anonymise_person(
+    person_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Make unknown — replaces all person info with __unknown__ sentinel, keeps node in graph."""
+    person = crud.get_active_person(db, person_id)
+    if not person:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active person record not found.")
+
+    # Verify user has permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user)
+
+    try:
+        crud.anonymise_person(db, person)
+        return {"status": "success", "message": f"Person {person_id} has been anonymised."}
+    except Exception as e:
+        logger.error(f"Failed to anonymise person (id={person_id}): {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to anonymise person.")
+
 @router.delete("/{person_id}", status_code=status.HTTP_200_OK)
 def delete_person(
     person_id: str, 

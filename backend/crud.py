@@ -19,13 +19,29 @@ def get_user_by_id(db: Session, user_id: str):
     return db.query(User).filter(User.id == user_id).first()
 
 def create_user(db: Session, user_data: UserCreate, hashed_pw: str):
-    """Insert a new user record into the database."""
+    """
+    Insert a new user record and atomically grant them EDITOR access
+    to the Radvila Family Tree in a single transaction.
+    """
     new_user = User(
         username=user_data.username,
         email=user_data.email,
         hashed_password=hashed_pw
     )
     db.add(new_user)
+    db.flush()  # Get new_user.id without committing yet
+
+    # Auto-grant EDITOR access to the Radvila Family Tree so every signup
+    # immediately sees and can edit the tree, same as the admin.
+    radvila_tree = db.query(Tree).filter(Tree.name == "Radvila Family Tree").first()
+    if radvila_tree:
+        permission = TreePermission(
+            user_id=new_user.id,
+            tree_id=radvila_tree.id,
+            role='EDITOR'
+        )
+        db.add(permission)
+
     db.commit()
     db.refresh(new_user)
     return new_user
@@ -89,7 +105,17 @@ def soft_delete_person(db: Session, person: Person):
     db.commit()
     return person
 
-def create_person_record(db: Session, first_name: str, last_name: str, gender: str, birth_year: int, branch_id: uuid.UUID, death_year: int = None) -> Person:
+def anonymise_person(db: Session, person: Person):
+    """Make unknown — keeps node in graph but replaces all info with __unknown__ sentinel."""
+    person.given_name = '__unknown__'
+    person.surname = ''
+    person.gender = None
+    person.json_data = {}
+    flag_modified(person, "json_data")
+    db.commit()
+    return person
+
+def create_person_record(db: Session, first_name: str, last_name: str, gender: str, birth_year: str, branch_id: uuid.UUID, death_year: str = None) -> Person:
     """Create a new person record without committing the transaction."""
     new_person = Person(
         given_name=first_name,
@@ -139,9 +165,9 @@ def get_child_links_by_person(db: Session, person_id: uuid.UUID) -> list[FamilyC
 
 # --- Network Graph ---
 
-
 def get_all_persons(db: Session, branch_id: str = None):
-    """Fetch all persons for the network graph visualization, optionally filtered by branch."""
+    """Fetch all active persons for the network graph visualization, optionally filtered by branch.
+    Unknown persons (__unknown__ sentinel) remain active so they stay visible in the graph."""
     query = db.query(Person).filter(Person.is_active == True)
     if branch_id:
         query = query.filter(Person.branch_id == branch_id)
@@ -281,7 +307,6 @@ def create_branch(db: Session, branch_data: BranchCreate, tree_id: str, owner_id
     db.commit()
     db.refresh(new_branch)
     return new_branch
-
 
 
 def get_tree_permission(db: Session, tree_id: str, user_id: str):

@@ -8,8 +8,8 @@ class NetworkNode(BaseModel):
     label: str
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    birth_year: Optional[int] = None
-    death_year: Optional[int] = None
+    birth_year: Optional[str] = None
+    death_year: Optional[str] = None
     gender: Optional[str] = None
     x: Optional[float] = None
     y: Optional[float] = None
@@ -36,16 +36,16 @@ class NetworkResponse(BaseModel):
 class PersonCreate(BaseModel):
     first_name: str
     last_name: str
-    birth_year: int
-    death_year: Optional[int] = None 
+    birth_year: Optional[str] = None
+    death_year: Optional[str] = None
     gender: str
     branch_id: str
 
 class RelativeCreate(BaseModel):
     first_name: str
     last_name: str
-    birth_year: int
-    death_year: Optional[int] = None
+    birth_year: Optional[str] = None
+    death_year: Optional[str] = None
     gender: str
     branch_id: str
     relationship: Literal['spouse', 'child', 'parent', 'sibling', 'half_sibling']
@@ -56,7 +56,7 @@ class RelativeCreate(BaseModel):
 class PersonUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    birth_year: Optional[int] = None
+    birth_year: Optional[str] = None
     gender: Optional[str] = None
     details: Optional[dict] = None
 

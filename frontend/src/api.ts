@@ -8,8 +8,8 @@ export interface NetworkNode {
     label: string
     first_name?: string
     last_name?: string
-    birth_year?: number
-    death_year?: number
+    birth_year?: string
+    death_year?: string
     gender?: string
     bio?: string
     x?: number
@@ -32,7 +32,8 @@ export interface NetworkData {
 export interface CreatePersonPayload {
     first_name: string
     last_name: string
-    birth_year: number | null
+    birth_year: string | null
+    death_year?: string | null
     gender: string
     branch_id: string
     relationship?: string
@@ -44,7 +45,8 @@ export interface CreatePersonPayload {
 export interface UpdatePersonPayload {
     first_name?: string
     last_name?: string
-    birth_year?: number | null
+    birth_year?: string | null
+    death_year?: string | null
     gender?: string
     details?: Record<string, any>
 }
@@ -61,6 +63,10 @@ export interface WorkspaceRead {
     name: string
     description?: string
     branches: BranchRead[]
+}
+
+export function isUnknown(node: NetworkNode): boolean {
+    return node.label === '__unknown__'
 }
 
 export async function login(email: string, password: string): Promise<string> {
@@ -148,6 +154,19 @@ export async function updatePerson(
     })
     if (!res.ok) throw new Error('Failed to update person')
     return res.json()
+}
+
+export async function anonymisePerson(
+    id: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(`${BASE_URL}/persons/${id}/anonymise`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${token}`,
+        },
+    })
+    if (!res.ok) throw new Error('Failed to anonymise person')
 }
 
 export async function deletePerson(
