@@ -14,7 +14,9 @@ def _handle_spouse_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uu
         db=db,
         branch_id=branch_uuid,
         partner1_id=target_uuid,
-        partner2_id=new_uuid
+        partner2_id=new_uuid,
+        marriage_date=relative_data.marriage_date,
+        marriage_place=relative_data.marriage_place
     )
 
 def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
@@ -45,7 +47,7 @@ def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uui
     crud.create_family_child_link(
         db=db,
         branch_id=branch_uuid,
-        family_id=target_family.record_id,
+        family_id=target_family.entity_id,
         child_person_id=new_uuid,
         relationship_type=relative_data.child_type
     )
@@ -60,7 +62,7 @@ def _handle_parent_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uu
     crud.create_family_child_link(
         db=db,
         branch_id=branch_uuid,
-        family_id=new_family.record_id,
+        family_id=new_family.entity_id,
         child_person_id=target_uuid,
         relationship_type='Biological'
     )
@@ -109,7 +111,7 @@ def _handle_half_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uu
     crud.create_family_child_link(
         db=db,
         branch_id=branch_uuid,
-        family_id=new_family.record_id,
+        family_id=new_family.entity_id,
         child_person_id=new_uuid,
         relationship_type=relative_data.child_type
     )
@@ -125,7 +127,7 @@ def process_new_relative(db: Session, target_id: str, relative_data: RelativeCre
         
     try:
         branch_uuid = uuid.UUID(relative_data.branch_id)
-        target_uuid = target.record_id
+        target_entity_id = target.entity_id
         
         # Leverage generalized atomic DB access creation
         new_person = crud.create_person_record(
@@ -133,27 +135,29 @@ def process_new_relative(db: Session, target_id: str, relative_data: RelativeCre
             first_name=relative_data.first_name,
             last_name=relative_data.last_name,
             gender=relative_data.gender,
-            birth_year=relative_data.birth_year,
-            death_year=relative_data.death_year,
-            branch_id=branch_uuid
+            branch_id=branch_uuid,
+            birth_date=relative_data.birth_date,
+            death_date=relative_data.death_date,
+            birth_place=relative_data.birth_place,
+            death_place=relative_data.death_place
         )
         
-        new_uuid = new_person.record_id
+        new_entity_id = new_person.entity_id
         
         if relative_data.relationship == 'spouse':
-            _handle_spouse_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            _handle_spouse_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
             
         elif relative_data.relationship == 'child':
-            _handle_child_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            _handle_child_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
             
         elif relative_data.relationship == 'parent':
-            _handle_parent_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            _handle_parent_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
             
         elif relative_data.relationship == 'sibling':
-            _handle_sibling_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            _handle_sibling_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
             
         elif relative_data.relationship == 'half_sibling':
-            _handle_half_sibling_creation(db, branch_uuid, target_uuid, new_uuid, relative_data)
+            _handle_half_sibling_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
 
         db.commit()
         return new_person

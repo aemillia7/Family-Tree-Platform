@@ -1,6 +1,15 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from typing import List, Optional, Literal
 from uuid import UUID
+import re
+
+def validate_fuzzy_date_format(v: Optional[str]) -> Optional[str]:
+    if not v:
+        return None
+    # Erlaubt YYYY, YYYY-MM oder YYYY-MM-DD
+    if not re.match(r"^\d{4}(-\d{2}(-\d{2})?)?$", v):
+        raise ValueError('Invalid format. Use YYYY, YYYY-MM, or YYYY-MM-DD')
+    return v
 
 # --- Pydantic Models for Response Structure ---
 class NetworkNode(BaseModel):
@@ -8,8 +17,10 @@ class NetworkNode(BaseModel):
     label: str
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    birth_year: Optional[str] = None
-    death_year: Optional[str] = None
+    birth_date: Optional[str] = None
+    death_date: Optional[str] = None
+    birth_place: Optional[str] = None
+    death_place: Optional[str] = None
     gender: Optional[str] = None
     x: Optional[float] = None
     y: Optional[float] = None
@@ -36,29 +47,53 @@ class NetworkResponse(BaseModel):
 class PersonCreate(BaseModel):
     first_name: str
     last_name: str
-    birth_year: Optional[str] = None
-    death_year: Optional[str] = None
+    birth_date: Optional[str] = None
+    death_date: Optional[str] = None
+    birth_place: Optional[str] = None
+    death_place: Optional[str] = None
     gender: str
     branch_id: str
+
+    @field_validator('birth_date', 'death_date')
+    @classmethod
+    def check_dates(cls, v):
+        return validate_fuzzy_date_format(v)
 
 class RelativeCreate(BaseModel):
     first_name: str
     last_name: str
-    birth_year: Optional[str] = None
-    death_year: Optional[str] = None
+    birth_date: Optional[str] = None
+    death_date: Optional[str] = None
+    birth_place: Optional[str] = None
+    death_place: Optional[str] = None
     gender: str
     branch_id: str
     relationship: Literal['spouse', 'child', 'parent', 'sibling', 'half_sibling']
     shared_parent_id: Optional[str] = None
     coparent_id: Optional[str] = None
     child_type: Literal['Biological', 'Adopted', 'Stepchild', 'Foster'] = 'Biological'
+    marriage_date: Optional[str] = None
+    marriage_place: Optional[str] = None
+
+    @field_validator('birth_date', 'death_date', 'marriage_date')
+    @classmethod
+    def check_dates(cls, v):
+        return validate_fuzzy_date_format(v)
 
 class PersonUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    birth_year: Optional[str] = None
+    birth_date: Optional[str] = None
+    death_date: Optional[str] = None
+    birth_place: Optional[str] = None
+    death_place: Optional[str] = None
     gender: Optional[str] = None
     details: Optional[dict] = None
+
+    @field_validator('birth_date', 'death_date')
+    @classmethod
+    def check_dates(cls, v):
+        return validate_fuzzy_date_format(v)
 
 class UserCreate(BaseModel):
     """

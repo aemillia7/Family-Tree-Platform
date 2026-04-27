@@ -25,7 +25,7 @@ def create_person(
     try:
         new_person = crud.create_person(db, person)
         full_name = f"{new_person.given_name} {new_person.surname}"
-        return {"status": "success", "id": str(new_person.record_id), "name": full_name}
+        return {"status": "success", "id": str(new_person.entity_id), "name": full_name}
     except Exception as e:
         logger.error(f"Failed to create person: {e}", exc_info=True)
         db.rollback()
@@ -50,7 +50,7 @@ def create_relative(
     try:
         new_person = relatives_service.process_new_relative(db, target_id, relative_data)
         full_name = f"{new_person.given_name} {new_person.surname}"
-        return {"status": "success", "id": str(new_person.record_id), "name": full_name}
+        return {"status": "success", "id": str(new_person.entity_id), "name": full_name}
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
     except Exception as e:

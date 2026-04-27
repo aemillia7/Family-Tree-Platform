@@ -6,7 +6,7 @@ It translates raw graph edges into a normalized, RBAC-compliant relational schem
 
 import os
 import json
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, MetaData
 from sqlalchemy.orm import sessionmaker
 from models import Base, Person, Family, FamilyChildLink, User, Tree, Branch, TreePermission
 from security import get_password_hash
@@ -23,7 +23,16 @@ def get_db_session():
     try:
         engine = create_engine(DATABASE_URL)
         SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        
+        # Reflect all current tables in the database (including deleted models like 'event' and 'place')
+        meta = MetaData()
+        meta.reflect(bind=engine)
+        # Drop all recognized tables, ensuring cascades drop foreign constraints 
+        meta.drop_all(bind=engine)
+        
+        # Instantiate the new schema
         Base.metadata.create_all(bind=engine)
+        
         logger.info(f"Successfully connected to PostgreSQL at {DATABASE_URL}")
         return SessionLocal()
     except Exception as e:
@@ -89,11 +98,16 @@ def import_from_json(session, filepath):
             branch_id=active_branch_id, # STRICT REQUIREMENT ADDED
             given_name=given_name,
             surname=surname,
-            json_data={"birth": node["birth"], "death": node["death"]}
+            json_data={
+                "birth_date": node.get("birth"), 
+                "death_date": node.get("death"),
+                "birth_place": node.get("birth_place"),
+                "death_place": node.get("death_place")
+            }
         )
         session.add(p)
         session.flush() 
-        uuid_map[node["id"]] = p.record_id
+        uuid_map[node["id"]] = p.entity_id
 
     # --- 3. IMPORT FAMILIES (Marriages) ---
     family_map = {} 
@@ -110,11 +124,15 @@ def import_from_json(session, filepath):
                 fam = Family(
                     branch_id=active_branch_id, # STRICT REQUIREMENT ADDED
                     partner1_id=p1_uuid, 
-                    partner2_id=p2_uuid
+                    partner2_id=p2_uuid,
+                    json_data={
+                        "marriage_date": edge.get("marriage_date"),
+                        "marriage_place": edge.get("marriage_place")
+                    }
                 )
                 session.add(fam)
                 session.flush()
-                family_map[parent_key] = fam.record_id
+                family_map[parent_key] = fam.entity_id
 
     # --- 4. IMPORT CHILDREN ---
     logger.info("Importing Parent-Child links...")
@@ -141,7 +159,7 @@ def import_from_json(session, filepath):
                 )
                 session.add(fam)
                 session.flush()
-                family_map[parent_key] = fam.record_id
+                family_map[parent_key] = fam.entity_id
                 
             fam_id = family_map[parent_key]
             
@@ -155,7 +173,7 @@ def import_from_json(session, filepath):
                 )
                 session.add(fam)
                 session.flush()
-                family_map[parent_key] = fam.record_id
+                family_map[parent_key] = fam.entity_id
                 
             fam_id = family_map[parent_key]
         else:

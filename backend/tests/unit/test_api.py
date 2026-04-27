@@ -88,7 +88,7 @@ def test_create_person_api_authenticated(client, db_session):
         "first_name": "Alan",
         "last_name": "Turing",
         "gender": "Male",
-        "birth_year": 1912,
+        "birth_date": "1912-06-23",
         "branch_id": str(branch.id)
     }
     
@@ -302,7 +302,7 @@ def test_create_person_validation_error(client):
         "first_name": "Incomplete",
         "last_name": "Record",
         "gender": "Unknown",
-        "birth_year": 2026
+        "birth_date": "2026-01-01"
     }
 
     # Act: Send request with valid auth but invalid body
@@ -345,10 +345,11 @@ def test_delete_person_success(client, db_session):
     db_session.add(person)
     db_session.commit()
     db_session.refresh(person)
-    person_id = str(person.record_id)
+    public_id = str(person.entity_id)
+    technical_id = person.record_id
 
     # 3. Act: Call the Delete API
-    response = client.delete(f"/persons/{person_id}", headers=headers)
+    response = client.delete(f"/persons/{public_id}", headers=headers)
 
     # 4. Assert: API Response
     assert response.status_code == 200
@@ -357,7 +358,7 @@ def test_delete_person_success(client, db_session):
     # 5. Assert: Database State
     # We must refresh the object or query again to see changes
     db_session.expire_all() 
-    updated_person = db_session.query(Person).filter(Person.record_id == person_id).first()
+    updated_person = db_session.query(Person).filter(Person.record_id == technical_id).first()
     assert updated_person.is_active is False
     assert updated_person.valid_to is not None
 
@@ -378,7 +379,7 @@ def test_delete_person_unauthorized(client, db_session):
     person = Person(given_name="Secret", surname="Person", branch_id=branch.id)
     db_session.add(person)
     db_session.commit()
-    person_id = str(person.record_id)
+    person_id = str(person.entity_id)
 
     # 2. User B logs in
     client.post("/register/", json={"username": "user_b", "email": "b@test.com", "password": "SecurePassword123!"})
@@ -413,7 +414,7 @@ def test_delete_person_not_found(client, db_session):
 
 
 def test_update_person_partial_success(client, db_session, auth_setup):
-    """Verifies that PATCH updates only specified fields and merges JSON details."""
+    """Verifies that PATCH updates only specified fields and merges JSON details via SCD2 logic."""
     # 1. Setup using the central fixture
     headers, branch = auth_setup 
     
@@ -422,16 +423,16 @@ def test_update_person_partial_success(client, db_session, auth_setup):
         surname="Name", 
         gender="Male", 
         branch_id=branch.id, 
-        json_data={"birth_year": 1900, "original_key": "stay"}
+        json_data={"birth_date": "1900-01-01", "original_key": "stay"}
     )
     db_session.add(person)
     db_session.commit()
-    person_id = str(person.record_id)
+    person_id = str(person.entity_id)
 
     # 2. Act: Update name and add a bio in details
     update_payload = {
         "first_name": "New",
-        "details": {"bio": "A great scientist", "death_year": 1980}
+        "details": {"bio": "A great scientist", "death_date": "1980-01-01"}
     }
     res = client.patch(f"/persons/{person_id}", json=update_payload, headers=headers)
 
@@ -440,11 +441,21 @@ def test_update_person_partial_success(client, db_session, auth_setup):
     data = res.json()
     assert data["given_name"] == "New"
     
-    # Verify JSON Merging logic from Phase 2
+    # Verify JSON Merging logic
     json_res = data["json_data"]
-    assert json_res["birth_year"] == 1900
+    assert json_res["birth_date"] == "1900-01-01"
     assert json_res["original_key"] == "stay"
     assert json_res["bio"] == "A great scientist"
+    
+    # Ensure SCD2 generated a new ID
+    new_id = data["record_id"]
+    assert new_id != person_id
+
+    # Verify Database state
+    db_session.expire_all()
+    old_person = db_session.query(Person).filter(Person.entity_id == person_id).first()
+    assert old_person.is_active is False
+    assert str(old_person.superseded_by) == new_id
 
 def test_get_network_graph_unauthorized_branch(client, db_session):
     """Ensures a user cannot fetch a graph of a branch they don't own/access."""
