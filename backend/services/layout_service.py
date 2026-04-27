@@ -96,8 +96,8 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
 
     # Add child links
     for cl in child_links:
-        fam_id = str(get_val(cl, 'family_id'))
-        child_id = str(get_val(cl, 'child_person_id'))
+        fam_id = str(get_val(cl, 'family_id', get_val(cl, 'fam_id')))
+        child_id = str(get_val(cl, 'child_person_id', get_val(cl, 'child_id')))
 
         G.add_edge(fam_id, child_id, weight="5")
         added_edges_info.append({"source": fam_id, "target": child_id, "type": "CHILD_OF", "fam_id": fam_id})

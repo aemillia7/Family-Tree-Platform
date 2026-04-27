@@ -99,6 +99,8 @@ class VersionedMixin:
     version control and branch isolation to all inherited models.
     """
     record_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    entity_id = Column(UUID(as_uuid=True), default=uuid.uuid4, index=True, nullable=False)
+
     
     # Dynamically inject the Foreign Key to the Branch table for all subclasses
     @declared_attr
@@ -116,6 +118,7 @@ class VersionedMixin:
 class Person(VersionedMixin, Base):
     """
     Represents an individual in the family tree.
+    The json_data JSONB column now handles birth_date, birth_place, death_date, death_place.
     """
     __tablename__ = 'person'
 
@@ -133,8 +136,15 @@ class Person(VersionedMixin, Base):
         Index('idx_person_json_data', 'json_data', postgresql_using='gin'),
     )
 
-    linkages_as_canonical = relationship("PersonLinkageAssertion", foreign_keys="[PersonLinkageAssertion.canonical_person_id]")
-    linkages_as_source = relationship("PersonLinkageAssertion", foreign_keys="[PersonLinkageAssertion.source_person_id]")
+    # Note: explicit joins filtered by is_active == True should be used for linkages.
+    linkages_as_canonical = relationship(
+        "PersonLinkageAssertion", 
+        primaryjoin="Person.entity_id == foreign(PersonLinkageAssertion.canonical_person_id)"
+    )
+    linkages_as_source = relationship(
+        "PersonLinkageAssertion", 
+        primaryjoin="Person.entity_id == foreign(PersonLinkageAssertion.source_person_id)"
+    )
 
 
 class PersonLinkageAssertion(Base):
@@ -144,8 +154,8 @@ class PersonLinkageAssertion(Base):
     __tablename__ = 'person_linkage_assertion'
 
     assertion_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    canonical_person_id = Column(UUID(as_uuid=True), ForeignKey('person.record_id'), nullable=False)
-    source_person_id = Column(UUID(as_uuid=True), ForeignKey('person.record_id'), nullable=False)
+    canonical_person_id = Column(UUID(as_uuid=True), index=True, nullable=False)
+    source_person_id = Column(UUID(as_uuid=True), index=True, nullable=False)
     
     confidence_score = Column(Numeric(5, 4))
     match_algorithm = Column(String(100))
@@ -155,12 +165,13 @@ class PersonLinkageAssertion(Base):
 class Family(VersionedMixin, Base):
     """
     Represents a relationship (marriage, partnership) between two individuals.
+    The json_data JSONB column now handles marriage_date, marriage_place.
     """
     __tablename__ = 'family'
 
     gramps_id = Column(String(50), index=True)
-    partner1_id = Column(UUID(as_uuid=True), ForeignKey('person.record_id'))
-    partner2_id = Column(UUID(as_uuid=True), ForeignKey('person.record_id'))
+    partner1_id = Column(UUID(as_uuid=True), index=True)
+    partner2_id = Column(UUID(as_uuid=True), index=True)
     
     json_data = Column(JSONB)
 
@@ -171,42 +182,11 @@ class FamilyChildLink(VersionedMixin, Base):
     """
     __tablename__ = 'family_child_link'
 
-    family_id = Column(UUID(as_uuid=True), ForeignKey('family.record_id'), nullable=False)
-    child_person_id = Column(UUID(as_uuid=True), ForeignKey('person.record_id'), nullable=False)
+    family_id = Column(UUID(as_uuid=True), index=True, nullable=False)
+    child_person_id = Column(UUID(as_uuid=True), index=True, nullable=False)
     relationship_type = Column(Enum('Biological', 'Adopted', 'Stepchild', 'Foster', name='relationship_types')) 
 
 
-class Place(VersionedMixin, Base):
-    """
-    Represents a geographical location associated with historical events.
-    """
-    __tablename__ = 'place'
-
-    gramps_id = Column(String(50), index=True)
-    title = Column(String(255), index=True)
-    latitude = Column(Numeric(9, 6))
-    longitude = Column(Numeric(9, 6))
-    json_data = Column(JSONB)
-
-
-class Event(VersionedMixin, Base):
-    """
-    Represents a historical occurrence tying a Person or Family to a Date and Place.
-    """
-    __tablename__ = 'event'
-
-    event_type = Column(String(100), nullable=False) # e.g., 'Birth', 'Death', 'Marriage'
-    
-    # Polymorphic logic: An event belongs to a Person OR a Family
-    person_id = Column(UUID(as_uuid=True), ForeignKey('person.record_id'), nullable=True)
-    family_id = Column(UUID(as_uuid=True), ForeignKey('family.record_id'), nullable=True)
-    
-    place_id = Column(UUID(as_uuid=True), ForeignKey('place.record_id'), nullable=True)
-    
-    date_parsed = Column(DateTime(timezone=True), nullable=True)
-    date_raw = Column(String(100)) # e.g., "Circa 1540"
-    
-    json_data = Column(JSONB)
 
 
 if __name__ == '__main__':

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import uuid
 import copy
 from fastapi import HTTPException
-from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree, Event
+from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
 from schema import PersonCreate, UserCreate, RelativeCreate, PersonUpdate, TreeCreate, BranchCreate
 
 # --- User & Auth ---
@@ -56,45 +56,62 @@ def create_person(db: Session, person: PersonCreate):
         surname=person.last_name,
         gender=person.gender,
         branch_id=person.branch_id,
-        json_data={"birth_year": person.birth_year, "death_year": person.death_year}
+        json_data={
+            "birth_date": person.birth_date,
+            "death_date": person.death_date,
+            "birth_place": person.birth_place,
+            "death_place": person.death_place
+        }
     )
     db.add(new_person)
     db.commit()
     db.refresh(new_person)
     return new_person
 
-def update_person(db: Session, person_id: str, person_data: PersonUpdate):
-    """Update an existing person and merge dynamic fields via json_data."""
-    person = get_active_person(db, person_id)
-    if not person:
+def update_person(db: Session, person_id: str, person_data: PersonUpdate) -> Person:
+    """Update an existing person utilizing Slowly Changing Dimensions Type 2 (SCD2)."""
+    old_person = get_active_person(db, person_id)
+    if not old_person:
         raise ValueError(f"Active person record with id {person_id} not found.")
 
-    if person_data.first_name is not None:
-        person.given_name = person_data.first_name
-    if person_data.last_name is not None:
-        person.surname = person_data.last_name
-    if person_data.gender is not None:
-        person.gender = person_data.gender
-
-    current_json = person.json_data or {}
+    current_json = copy.deepcopy(old_person.json_data) if old_person.json_data else {}
     
-    if person_data.birth_year is not None:
-        current_json["birth_year"] = person_data.birth_year
+    if person_data.birth_date is not None:
+        current_json["birth_date"] = person_data.birth_date
+    if person_data.death_date is not None:
+        current_json["death_date"] = person_data.death_date
+    if person_data.birth_place is not None:
+        current_json["birth_place"] = person_data.birth_place
+    if person_data.death_place is not None:
+        current_json["death_place"] = person_data.death_place
         
     if person_data.details is not None:
         current_json.update(person_data.details)
 
-    person.json_data = current_json
-    flag_modified(person, "json_data")
+    new_person = Person(
+        entity_id=old_person.entity_id,
+        given_name=person_data.first_name if person_data.first_name is not None else old_person.given_name,
+        surname=person_data.last_name if person_data.last_name is not None else old_person.surname,
+        gender=person_data.gender if person_data.gender is not None else old_person.gender,
+        branch_id=old_person.branch_id,
+        json_data=current_json
+    )
+    
+    db.add(new_person)
+    db.flush()
+
+    old_person.is_active = False
+    old_person.valid_to = datetime.now(timezone.utc)
+    old_person.superseded_by = new_person.record_id
     
     db.commit()
-    db.refresh(person)
-    return person
+    db.refresh(new_person)
+    return new_person
 
 def get_active_person(db: Session, person_id: str):
     """Fetch a person record, ensuring they have not been soft-deleted."""
     return db.query(Person).filter(
-        Person.record_id == person_id, 
+        Person.entity_id == person_id, 
         Person.is_active == True
     ).first()
 
@@ -105,35 +122,72 @@ def soft_delete_person(db: Session, person: Person):
     db.commit()
     return person
 
-def anonymise_person(db: Session, person: Person):
-    """Make unknown — keeps node in graph but replaces all info with __unknown__ sentinel."""
-    person.given_name = '__unknown__'
-    person.surname = ''
-    person.gender = None
-    person.json_data = {}
-    flag_modified(person, "json_data")
-    db.commit()
-    return person
+def anonymise_person(db: Session, person: Person) -> Person:
+    """Make unknown — implements SCD2 keeping node in graph but replacing all info with __unknown__ sentinel."""
+    new_person = Person(
+        entity_id=person.entity_id,
+        given_name='__unknown__',
+        surname='',
+        gender=None,
+        branch_id=person.branch_id,
+        json_data={}
+    )
+    db.add(new_person)
+    db.flush()
 
-def create_person_record(db: Session, first_name: str, last_name: str, gender: str, birth_year: str, branch_id: uuid.UUID, death_year: str = None) -> Person:
+    person.is_active = False
+    person.valid_to = datetime.now(timezone.utc)
+    person.superseded_by = new_person.record_id
+
+    db.commit()
+    db.refresh(new_person)
+    return new_person
+
+def create_person_record(
+    db: Session, 
+    first_name: str, 
+    last_name: str, 
+    gender: str, 
+    branch_id: uuid.UUID, 
+    birth_date: str = None, 
+    death_date: str = None,
+    birth_place: str = None,
+    death_place: str = None
+) -> Person:
     """Create a new person record without committing the transaction."""
     new_person = Person(
         given_name=first_name,
         surname=last_name,
         gender=gender,
         branch_id=branch_id,
-        json_data={"birth_year": birth_year, "death_year": death_year}
+        json_data={
+            "birth_date": birth_date, 
+            "death_date": death_date,
+            "birth_place": birth_place,
+            "death_place": death_place
+        }
     )
     db.add(new_person)
     db.flush()
     return new_person
 
-def create_family_record(db: Session, branch_id: uuid.UUID, partner1_id: uuid.UUID, partner2_id: uuid.UUID = None) -> Family:
+def create_family_record(
+    db: Session, 
+    branch_id: uuid.UUID, 
+    partner1_id: uuid.UUID, 
+    partner2_id: uuid.UUID = None,
+    marriage_date: str = None,
+    marriage_place: str = None
+) -> Family:
     """Create a new family record linking one or two partners."""
     new_family = Family(
         partner1_id=partner1_id,
         partner2_id=partner2_id,
-        branch_id=branch_id
+        branch_id=branch_id,
+        json_data={
+            "marriage_date": marriage_date,
+            "marriage_place": marriage_place
+        }
     )
     db.add(new_family)
     db.flush()
@@ -154,13 +208,15 @@ def create_family_child_link(db: Session, branch_id: uuid.UUID, family_id: uuid.
 def get_families_by_person(db: Session, person_id: uuid.UUID) -> list[Family]:
     """Retrieve all families where the given person is a partner."""
     return db.query(Family).filter(
-        or_(Family.partner1_id == person_id, Family.partner2_id == person_id)
+        or_(Family.partner1_id == person_id, Family.partner2_id == person_id),
+        Family.is_active == True
     ).all()
 
 def get_child_links_by_person(db: Session, person_id: uuid.UUID) -> list[FamilyChildLink]:
     """Retrieve all links where the given person is registered as a child."""
     return db.query(FamilyChildLink).filter(
-        FamilyChildLink.child_person_id == person_id
+        FamilyChildLink.child_person_id == person_id,
+        FamilyChildLink.is_active == True
     ).all()
 
 # --- Network Graph ---
@@ -178,22 +234,24 @@ def get_all_persons(db: Session, branch_id: str = None):
 
 def get_all_families(db: Session, branch_id: str = None):
     """Fetch all family relationships (edges) for the graph, optionally filtered by branch."""
-    query = db.query(Family)
+    query = db.query(Family).filter(Family.is_active == True)
     if branch_id:
         query = query.filter(Family.branch_id == branch_id)
     return query.all()
 
 def get_all_child_links(db: Session, branch_id: str = None):
     """Fetch all child-to-family links for the graph, optionally filtered by branch."""
-    query = db.query(FamilyChildLink)
+    query = db.query(FamilyChildLink).filter(FamilyChildLink.is_active == True)
     if branch_id:
         query = query.filter(FamilyChildLink.branch_id == branch_id)
     return query.all()
 
 def get_family_by_id(db: Session, family_id: str):
     """Fetch a specific family unit by its ID."""
-    return db.query(Family).filter(Family.record_id == family_id).first()
-
+    return db.query(Family).filter(
+        Family.entity_id == family_id, 
+        Family.is_active == True
+    ).first()
 
 # --- Permissions & Branches ---
 
@@ -247,62 +305,40 @@ def create_branch(db: Session, branch_data: BranchCreate, tree_id: str, owner_id
         persons = db.query(Person).filter(Person.branch_id == source_branch_id, Person.is_active == True).all()
         families = db.query(Family).filter(Family.branch_id == source_branch_id, Family.is_active == True).all()
         child_links = db.query(FamilyChildLink).filter(FamilyChildLink.branch_id == source_branch_id, FamilyChildLink.is_active == True).all()
-        events = db.query(Event).filter(Event.branch_id == source_branch_id, Event.is_active == True).all()
         
-        # 2. Duplicate Persons with the new branch_id and track mappings
-        person_map = {}
+        # 2. Duplicate Persons with the new branch_id
         for p in persons:
             new_p = Person(
+                entity_id=p.entity_id,
                 given_name=p.given_name,
                 surname=p.surname,
                 gender=p.gender,
                 branch_id=new_branch.id,
-                json_data=p.json_data
+                json_data=copy.deepcopy(p.json_data)
             )
             db.add(new_p)
-            db.flush()
-            person_map[p.record_id] = new_p.record_id
             
-        # 3. Duplicate Families using internal mapped Person IDs
-        family_map = {}
+        # 3. Duplicate Families directly reusing IDs
         for f in families:
             new_f = Family(
-                partner1_id=person_map.get(f.partner1_id),
-                partner2_id=person_map.get(f.partner2_id) if f.partner2_id else None,
+                entity_id=f.entity_id,
+                partner1_id=f.partner1_id,
+                partner2_id=f.partner2_id,
                 branch_id=new_branch.id,
-                json_data=f.json_data
+                json_data=copy.deepcopy(f.json_data)
             )
             db.add(new_f)
-            db.flush()
-            family_map[f.record_id] = new_f.record_id
             
-        # 4. Duplicate Child Links using Family and Person ID mappings
+        # 4. Duplicate Child Links directly reusing IDs
         for cl in child_links:
             new_cl = FamilyChildLink(
-                family_id=family_map.get(cl.family_id),
-                child_person_id=person_map.get(cl.child_person_id),
+                entity_id=cl.entity_id,
+                family_id=cl.family_id,
+                child_person_id=cl.child_person_id,
                 relationship_type=cl.relationship_type,
                 branch_id=new_branch.id,
             )
             db.add(new_cl)
-            db.flush()
-
-        # 5. Duplicate Events tracking historical points using mapped Person ID
-        for e in events:
-            new_person_id = person_map.get(e.person_id)
-            if e.person_id and not new_person_id:
-                continue
-            
-            new_e = Event(
-                branch_id=new_branch.id,
-                person_id=new_person_id,
-                event_type=e.event_type,
-                date_raw=e.date_raw,
-                date_parsed=e.date_parsed,
-                place_id=e.place_id,
-                json_data=copy.deepcopy(e.json_data) if e.json_data else {}
-            )
-            db.add(new_e)
 
     db.commit()
     db.refresh(new_branch)
@@ -338,4 +374,7 @@ def get_branches_by_tree(db: Session, tree_id: str) -> list[Branch]:
 
 def get_families_by_ids(db: Session, family_ids: list[uuid.UUID]) -> list[Family]:
     """Retrieve multiple family records matching a provided list of IDs."""
-    return db.query(Family).filter(Family.record_id.in_(family_ids)).all()
+    return db.query(Family).filter(
+        Family.entity_id.in_(family_ids),
+        Family.is_active == True
+        ).all()

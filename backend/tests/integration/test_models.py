@@ -6,6 +6,7 @@ These tests verify database constraints, relationships, and the SCD2 versioning 
 import pytest
 from sqlalchemy.exc import IntegrityError
 from models import User, Tree, Branch, Person
+from datetime import datetime, timezone
 
 def test_create_user_generates_uuid_and_timestamp(db_session):
     """
@@ -54,7 +55,7 @@ def test_versioned_mixin_scd2_defaults(db_session):
     db_session.refresh(person)
 
     # Assert
-    assert person.record_id is not None
+    assert person.entity_id is not None
     assert person.branch_id == branch.id
     assert person.valid_from is not None
     assert person.valid_to is not None
@@ -86,3 +87,61 @@ def test_foreign_key_constraint_blocks_invalid_branch(db_session):
     # We expect PostgreSQL to throw an IntegrityError because fake_tree_id does not exist
     with pytest.raises(IntegrityError):
         db_session.commit()
+
+def test_person_scd2_update_preserves_history(db_session):
+    """
+    Test that updating a Person utilizes SCD2 to create a new row
+    and accurately closes the old one.
+    """
+    from crud import update_person
+    from schema import PersonUpdate
+
+    # Arrange
+    user = User(username="scd2_user", email="scd2@test.com", hashed_password="pw")
+    tree = Tree(name="SCD2 Graph")
+    db_session.add_all([user, tree])
+    db_session.commit()
+    branch = Branch(name="master_branch", tree_id=tree.id, owner_id=user.id)
+    db_session.add(branch)
+    db_session.commit()
+
+    person = Person(
+        given_name="Original",
+        surname="Name",
+        gender="Male",
+        branch_id=branch.id,
+        json_data={"birth_date": "1900-01-01", "original_key": "stay"}
+    )
+    db_session.add(person)
+    db_session.commit()
+    db_session.refresh(person)
+    original_id = str(person.entity_id)
+
+    stable_entity_id = person.entity_id
+    original_record_id = person.record_id
+
+    # Act
+    update_payload = PersonUpdate(
+        first_name="Updated",
+        death_date="1980-01-01",
+        details={"bio": "Important figure"}
+    )
+    new_person = update_person(db_session, original_id, update_payload)
+
+    # Assert
+    # 1. New Person checks
+    assert new_person.entity_id == stable_entity_id
+    assert new_person.record_id != original_record_id
+    assert new_person.given_name == "Updated"
+    assert new_person.surname == "Name" # Merged from old person
+    assert new_person.json_data["birth_date"] == "1900-01-01" # Preserved deepcopy
+    assert new_person.json_data["death_date"] == "1980-01-01"
+    assert new_person.is_active is True
+
+    # 2. Old Person checks
+    # Refetch to ensure we get closed values
+    db_session.expire_all()
+    old_person = db_session.query(Person).filter(Person.record_id == original_record_id).first()    
+    assert old_person.is_active is False
+    assert old_person.valid_to < datetime.now(timezone.utc)
+    assert old_person.superseded_by == new_person.record_id
