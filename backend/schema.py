@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator, model_validator
 from typing import List, Optional, Literal
 from uuid import UUID
 import re
@@ -45,8 +45,8 @@ class NetworkResponse(BaseModel):
     edges: List[NetworkEdge]
 
 class PersonCreate(BaseModel):
-    first_name: str
-    last_name: str
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
     birth_place: Optional[str] = None
@@ -59,9 +59,18 @@ class PersonCreate(BaseModel):
     def check_dates(cls, v):
         return validate_fuzzy_date_format(v)
 
+    @model_validator(mode='after')
+    def check_at_least_one_name(self) -> 'PersonCreate':
+        # Ensure at least one name component contains visible characters
+        first = self.first_name.strip() if self.first_name else ""
+        last = self.last_name.strip() if self.last_name else ""
+        if not first and not last:
+            raise ValueError('At least one valid name (first_name or last_name) must be provided.')
+        return self
+
 class RelativeCreate(BaseModel):
-    first_name: str
-    last_name: str
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
     birth_place: Optional[str] = None
@@ -80,6 +89,15 @@ class RelativeCreate(BaseModel):
     def check_dates(cls, v):
         return validate_fuzzy_date_format(v)
 
+    @model_validator(mode='after')
+    def check_at_least_one_name(self) -> 'RelativeCreate':
+        # Ensure at least one valid name component is provided for relatives
+        first = self.first_name.strip() if self.first_name else ""
+        last = self.last_name.strip() if self.last_name else ""
+        if not first and not last:
+            raise ValueError('At least one valid name (first_name or last_name) must be provided.')
+        return self
+
 class PersonUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
@@ -94,6 +112,17 @@ class PersonUpdate(BaseModel):
     @classmethod
     def check_dates(cls, v):
         return validate_fuzzy_date_format(v)
+
+    @model_validator(mode='after')
+    def check_names_if_provided(self) -> 'PersonUpdate':
+        # For partial updates (PATCH), both fields might be None (meaning no change).
+        # We only throw an error if the user explicitly sends empty strings for BOTH fields.
+        if self.first_name is not None and self.last_name is not None:
+            first = self.first_name.strip() if self.first_name else ""
+            last = self.last_name.strip() if self.last_name else ""
+            if not first and not last:
+                raise ValueError('Cannot remove both names. At least one must remain.')
+        return self
 
 class UserCreate(BaseModel):
     """

@@ -293,3 +293,25 @@ def test_transaction_rollback_on_failure(mock_link, client, db_session):
     # Check that no person version was created
     stranded_record = db_session.query(Person).filter(Person.given_name == "Ghost").count()
     assert stranded_record == 0
+
+def test_create_relative_single_name_success(client, db_session):
+    """
+    Test that a relative can be successfully created with only a first name.
+    Belongs in test_relativ / test_relatives.
+    """
+    headers, branch = _setup_auth_and_base(client, db_session)
+    target = create_base_person(db_session, branch.id)
+    
+    payload = {
+        "first_name": "Unknown Spouse",
+        "last_name": "", # Explicitly empty
+        "birth_date": "1985",
+        "gender": "Female",
+        "branch_id": str(branch.id),
+        "relationship": "spouse"
+    }
+    
+    res = client.post(f"/persons/{target.entity_id}/relatives", json=payload, headers=headers)
+    
+    assert res.status_code == 201
+    assert "Unknown Spouse" in res.json()["name"]

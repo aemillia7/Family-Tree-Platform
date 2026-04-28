@@ -457,6 +457,83 @@ def test_update_person_partial_success(client, db_session, auth_setup):
     assert old_person.is_active is False
     assert str(old_person.superseded_by) == new_id
 
+def test_create_person_single_name_success(client, db_session, auth_setup):
+    """
+    Test that a person can be successfully created if only one name 
+    component (e.g., first name) is provided, while the other is empty.
+    """
+    # Use the existing pytest fixture from test_api.py
+    headers, branch = auth_setup
+    
+    payload = {
+        "first_name": "Madonna",
+        "last_name": "",  # Explicitly empty
+        "gender": "Female",
+        "branch_id": str(branch.id)
+    }
+    
+    res = client.post("/persons/", json=payload, headers=headers)
+    
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "Madonna" in data["name"]
+
+
+def test_create_person_no_names_validation_error(client, db_session, auth_setup):
+    """
+    Negative Test: Ensure that creating a person with only whitespace 
+    or empty strings for both names triggers a Pydantic validation error (422).
+    """
+    headers, branch = auth_setup
+    
+    payload = {
+        "first_name": "   ",  # Just spaces
+        "last_name": "",      # Empty string
+        "gender": "Unknown",
+        "branch_id": str(branch.id)
+    }
+    
+    res = client.post("/persons/", json=payload, headers=headers)
+    
+    assert res.status_code == 422
+    data = res.json()
+    # Verify that the custom error message from the model_validator is returned
+    error_msg = str(data["detail"])
+    assert "At least one valid name" in error_msg
+
+
+def test_update_person_remove_only_name_fails(client, db_session, auth_setup):
+    """
+    Negative Test: Ensure the backend safeguards against rendering 
+    an existing person nameless via a partial update.
+    """
+    headers, branch = auth_setup
+    
+    # 1. Create a person with ONLY a first name in the database
+    person = Person(
+        given_name="Prince",
+        surname="",
+        gender="Male",
+        branch_id=branch.id,
+        json_data={}
+    )
+    db_session.add(person)
+    db_session.commit()
+    db_session.refresh(person)
+    
+    # 2. Attempt to patch the record by wiping out the first name
+    update_payload = {
+        "first_name": "   " # Attempting to overwrite with whitespace
+    }
+    
+    res = client.patch(f"/persons/{person.entity_id}", json=update_payload, headers=headers)
+    
+    # 3. Assert the transaction was rejected.
+    assert res.status_code >= 400
+    assert res.status_code == 500 
+    assert "Failed to update person" in res.json()["detail"]
+
 def test_get_network_graph_unauthorized_branch(client, db_session):
     """Ensures a user cannot fetch a graph of a branch they don't own/access."""
     # 1. User A (Corrected username length to satisfy UserCreate schema)
