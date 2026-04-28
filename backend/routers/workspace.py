@@ -4,7 +4,7 @@ from typing import List
 from uuid import UUID
 
 from database import get_db
-from schema import TreeRead, BranchRead, WorkspaceRead, TreeCreate, BranchCreate
+from schema import TreeRead, BranchRead, WorkspaceRead, TreeCreate, BranchCreate, PermissionCreate
 import crud
 from crud import create_tree, create_branch
 from security import get_current_user
@@ -153,4 +153,95 @@ def create_new_branch(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to create new branch: {str(e)}"
+        )
+
+@router.post("/trees/{tree_id}/permissions", status_code=status.HTTP_200_OK)
+def grant_tree_permission(
+    tree_id: str,
+    permission_data: PermissionCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Grants or updates EDITOR or VIEWER roles for a specific user via email.
+    Only the OWNER of the tree can perform this action.
+    """
+    # 1. Verify that the current user is the OWNER of the tree
+    current_permission = crud.get_tree_permission(db, tree_id, str(current_user.id))
+    if not current_permission or current_permission.role != 'OWNER':
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the tree owner can grant permissions."
+        )
+
+    # 2. Find the target user by their email address
+    target_user = crud.get_user_by_email(db, permission_data.email)
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User with this email does not exist."
+        )
+
+    # Prevent the owner from accidentally changing their own role
+    if str(target_user.id) == str(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot modify your own owner permissions."
+        )
+
+    # 3. Upsert the permission
+    try:
+        crud.upsert_tree_permission(db, tree_id, str(target_user.id), permission_data.role)
+        return {"status": "success", "message": f"Successfully granted {permission_data.role} access to {permission_data.email}"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update permissions: {str(e)}"
+        )
+
+
+@router.delete("/trees/{tree_id}/permissions/{target_email}", status_code=status.HTTP_200_OK)
+def revoke_tree_permission(
+    tree_id: str,
+    target_email: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Revokes a user's access to the tree completely.
+    Only the OWNER of the tree can perform this action.
+    """
+    # 1. Verify that the current user is the OWNER of the tree
+    current_permission = crud.get_tree_permission(db, tree_id, str(current_user.id))
+    if not current_permission or current_permission.role != 'OWNER':
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the tree owner can revoke permissions."
+        )
+
+    # 2. Find the target user by their email address
+    target_user = crud.get_user_by_email(db, target_email)
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User with this email does not exist."
+        )
+        
+    # Prevent the owner from revoking their own access
+    if str(target_user.id) == str(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot revoke your own ownership."
+        )
+
+    # 3. Remove the permission record
+    try:
+        crud.remove_tree_permission(db, tree_id, str(target_user.id))
+        return {"status": "success", "message": f"Successfully revoked access for {target_email}"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to revoke permissions: {str(e)}"
         )

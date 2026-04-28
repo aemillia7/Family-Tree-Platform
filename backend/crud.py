@@ -388,3 +388,44 @@ def get_families_by_ids(db: Session, family_ids: list[uuid.UUID]) -> list[Family
         Family.entity_id.in_(family_ids),
         Family.is_active == True
         ).all()
+
+def upsert_tree_permission(db: Session, tree_id: str, user_id: str, role: str) -> TreePermission:
+    """
+    Grants or updates a user's role on a specific tree.
+    If a permission record already exists, it updates the role. 
+    Otherwise, it creates a new record.
+    """
+    permission = db.query(TreePermission).filter(
+        TreePermission.tree_id == tree_id,
+        TreePermission.user_id == user_id
+    ).first()
+
+    if permission:
+        permission.role = role
+    else:
+        permission = TreePermission(
+            user_id=uuid.UUID(user_id),
+            tree_id=uuid.UUID(tree_id),
+            role=role
+        )
+        db.add(permission)
+    
+    db.commit()
+    db.refresh(permission)
+    return permission
+
+def remove_tree_permission(db: Session, tree_id: str, user_id: str) -> bool:
+    """
+    Revokes a user's access to a specific tree by completely 
+    deleting their permission record from the database.
+    """
+    permission = db.query(TreePermission).filter(
+        TreePermission.tree_id == tree_id,
+        TreePermission.user_id == user_id
+    ).first()
+    
+    if permission:
+        db.delete(permission)
+        db.commit()
+        return True
+    return False

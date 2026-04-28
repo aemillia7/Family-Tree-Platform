@@ -298,3 +298,164 @@ def test_create_branch_unauthorized(client, db_session):
 
     # Assert
     assert res.status_code == 403
+
+
+def test_grant_tree_permission_success(client, db_session):
+    """
+    Verify the OWNER can successfully grant EDITOR access to another registered user.
+    """
+    # Arrange: Set up the owner, the target user, and the tree
+    owner_payload = {"username": "owner_grant", "email": "owner_grant@example.com", "password": "SecurePassword123!"}
+    headers_owner = _get_auth_headers(client, owner_payload)
+    owner_user = db_session.query(User).filter(User.email == "owner_grant@example.com").first()
+
+    target_payload = {"username": "target_user", "email": "target@example.com", "password": "SecurePassword123!"}
+    _get_auth_headers(client, target_payload) # Register the target user
+    target_user = db_session.query(User).filter(User.email == "target@example.com").first()
+
+    tree = Tree(name="Shared Data Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    owner_perm = TreePermission(user_id=owner_user.id, tree_id=tree.id, role="OWNER")
+    db_session.add(owner_perm)
+    db_session.commit()
+
+    payload = {
+        "email": "target@example.com",
+        "role": "EDITOR"
+    }
+
+    # Act: Owner sends the request to grant permissions
+    res = client.post(f"/api/trees/{tree.id}/permissions", json=payload, headers=headers_owner)
+
+    # Assert: Verify the API response and database state
+    assert res.status_code == 200
+    assert "Successfully granted" in res.json()["message"]
+
+    db_session.expire_all()
+    target_perm = db_session.query(TreePermission).filter_by(user_id=target_user.id, tree_id=tree.id).first()
+    assert target_perm is not None
+    assert target_perm.role == "EDITOR"
+
+
+def test_grant_tree_permission_forbidden(client, db_session):
+    """
+    Negative Test: Verify that a user without OWNER privileges cannot grant permissions.
+    """
+    # Arrange: Set up the owner, a malicious user, and the tree
+    owner_payload = {"username": "owner_secure", "email": "owner_secure@example.com", "password": "SecurePassword123!"}
+    _get_auth_headers(client, owner_payload)
+    owner_user = db_session.query(User).filter(User.email == "owner_secure@example.com").first()
+
+    malicious_payload = {"username": "malicious", "email": "malicious@example.com", "password": "SecurePassword123!"}
+    headers_malicious = _get_auth_headers(client, malicious_payload)
+
+    tree = Tree(name="Secure Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    owner_perm = TreePermission(user_id=owner_user.id, tree_id=tree.id, role="OWNER")
+    db_session.add(owner_perm)
+    db_session.commit()
+
+    payload = {
+        "email": "owner_secure@example.com", 
+        "role": "EDITOR"
+    }
+
+    # Act: Malicious user tries to modify permissions
+    res = client.post(f"/api/trees/{tree.id}/permissions", json=payload, headers=headers_malicious)
+
+    # Assert: The system must return a 403 Forbidden
+    assert res.status_code == 403
+    assert "Only the tree owner" in res.json()["detail"]
+
+
+def test_grant_tree_permission_self_modification_fails(client, db_session):
+    """
+    Negative Test: Ensure the owner cannot accidentally demote themselves via the API.
+    """
+    # Arrange
+    owner_payload = {"username": "owner_self", "email": "owner_self@example.com", "password": "SecurePassword123!"}
+    headers_owner = _get_auth_headers(client, owner_payload)
+    owner_user = db_session.query(User).filter(User.email == "owner_self@example.com").first()
+
+    tree = Tree(name="Self Mod Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    owner_perm = TreePermission(user_id=owner_user.id, tree_id=tree.id, role="OWNER")
+    db_session.add(owner_perm)
+    db_session.commit()
+
+    payload = {
+        "email": "owner_self@example.com",
+        "role": "VIEWER"
+    }
+
+    # Act
+    res = client.post(f"/api/trees/{tree.id}/permissions", json=payload, headers=headers_owner)
+
+    # Assert: Should reject self-modification with a 400 Bad Request
+    assert res.status_code == 400
+    assert "own owner permissions" in res.json()["detail"]
+
+
+def test_revoke_tree_permission_success(client, db_session):
+    """
+    Verify the OWNER can successfully revoke access from another user.
+    """
+    # Arrange: Owner, target user, and an existing permission
+    owner_payload = {"username": "owner_revoke", "email": "owner_revoke@example.com", "password": "SecurePassword123!"}
+    headers_owner = _get_auth_headers(client, owner_payload)
+    owner_user = db_session.query(User).filter(User.email == "owner_revoke@example.com").first()
+
+    target_payload = {"username": "target_revoke", "email": "target_revoke@example.com", "password": "SecurePassword123!"}
+    _get_auth_headers(client, target_payload)
+    target_user = db_session.query(User).filter(User.email == "target_revoke@example.com").first()
+
+    tree = Tree(name="Revoke Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    owner_perm = TreePermission(user_id=owner_user.id, tree_id=tree.id, role="OWNER")
+    target_perm = TreePermission(user_id=target_user.id, tree_id=tree.id, role="EDITOR")
+    db_session.add_all([owner_perm, target_perm])
+    db_session.commit()
+
+    # Act: Send the DELETE request using the target's email
+    res = client.delete(f"/api/trees/{tree.id}/permissions/target_revoke@example.com", headers=headers_owner)
+
+    # Assert: Verify response and ensure the record is deleted
+    assert res.status_code == 200
+    assert "Successfully revoked" in res.json()["message"]
+
+    db_session.expire_all()
+    deleted_perm = db_session.query(TreePermission).filter_by(user_id=target_user.id, tree_id=tree.id).first()
+    assert deleted_perm is None
+
+
+def test_revoke_tree_permission_self_fails(client, db_session):
+    """
+    Negative Test: Ensure the owner cannot revoke their own access.
+    """
+    # Arrange
+    owner_payload = {"username": "owner_norevoke", "email": "owner_norevoke@example.com", "password": "SecurePassword123!"}
+    headers_owner = _get_auth_headers(client, owner_payload)
+    owner_user = db_session.query(User).filter(User.email == "owner_norevoke@example.com").first()
+
+    tree = Tree(name="No Revoke Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    owner_perm = TreePermission(user_id=owner_user.id, tree_id=tree.id, role="OWNER")
+    db_session.add(owner_perm)
+    db_session.commit()
+
+    # Act: Owner tries to delete their own email
+    res = client.delete(f"/api/trees/{tree.id}/permissions/owner_norevoke@example.com", headers=headers_owner)
+
+    # Assert
+    assert res.status_code == 400
+    assert "revoke your own" in res.json()["detail"]
