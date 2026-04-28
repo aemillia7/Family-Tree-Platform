@@ -74,6 +74,16 @@ def update_person(db: Session, person_id: str, person_data: PersonUpdate) -> Per
     if not old_person:
         raise ValueError(f"Active person record with id {person_id} not found.")
 
+    # Determine the resulting names after applying the update
+    new_given_name = person_data.first_name if person_data.first_name is not None else old_person.given_name
+    new_surname = person_data.last_name if person_data.last_name is not None else old_person.surname
+
+    # Safeguard against rendering a person nameless through a partial update
+    given_clean = new_given_name.strip() if new_given_name else ""
+    surname_clean = new_surname.strip() if new_surname else ""
+    if not given_clean and not surname_clean:
+        raise ValueError("Update operation rejected: This change would leave the person without any valid name.")
+
     current_json = copy.deepcopy(old_person.json_data) if old_person.json_data else {}
     
     if person_data.birth_date is not None:
@@ -90,8 +100,8 @@ def update_person(db: Session, person_id: str, person_data: PersonUpdate) -> Per
 
     new_person = Person(
         entity_id=old_person.entity_id,
-        given_name=person_data.first_name if person_data.first_name is not None else old_person.given_name,
-        surname=person_data.last_name if person_data.last_name is not None else old_person.surname,
+        given_name=new_given_name,
+        surname=new_surname,
         gender=person_data.gender if person_data.gender is not None else old_person.gender,
         branch_id=old_person.branch_id,
         json_data=current_json

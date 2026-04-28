@@ -76,7 +76,10 @@ export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, on
 
     const save = async () => {
         if (!activeBranchId) { setMsg('Error: No active branch selected.'); return }
-        if (!form.first_name || !form.last_name) { setMsg('Please fill in name fields.'); return }
+        if (!form.first_name.trim() && !form.last_name.trim()) { 
+            setMsg('Please provide at least a first or last name.'); 
+            return 
+        }
 
         const birthYear = form.birth_year || null
         const deathYear = form.death_year || null
@@ -214,11 +217,11 @@ export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, on
                     </>
                 )}
 
-                <label style={lbl}>First Name <span style={{ color: '#d9534f' }}>*</span></label>
+                <label style={lbl}>First Name </label>
                 <input style={inp} value={form.first_name}
                     onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
 
-                <label style={lbl}>Last Name <span style={{ color: '#d9534f' }}>*</span></label>
+                <label style={lbl}>Last Name </label>
                 <input style={inp} value={form.last_name}
                     onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
 
