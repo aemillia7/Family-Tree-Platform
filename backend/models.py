@@ -114,6 +114,9 @@ class VersionedMixin:
     # Tracks the lineage of the record if it gets merged or updated
     superseded_by = Column(UUID(as_uuid=True), nullable=True)
 
+    # Groups all changes belonging to a single user action
+    transaction_id = Column(UUID(as_uuid=True), index=True, nullable=True)
+
 
 class Person(VersionedMixin, Base):
     """

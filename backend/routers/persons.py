@@ -8,6 +8,7 @@ from security import get_current_user
 import logging
 from services import relatives_service
 from dependencies import verify_branch_permission
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +23,10 @@ def create_person(
     # 2. Verify user has permission to edit this branch
     verify_branch_permission(db, str(person.branch_id), current_user)
 
+    tx_id = uuid.uuid4()
+
     try:
-        new_person = crud.create_person(db, person)
+        new_person = crud.create_person(db, person, transaction_id=tx_id)
         full_name = f"{new_person.given_name} {new_person.surname}"
         return {"status": "success", "id": str(new_person.entity_id), "name": full_name}
     except Exception as e:
@@ -45,10 +48,12 @@ def create_relative(
     """
     # 1. Centralized permission check
     verify_branch_permission(db, str(relative_data.branch_id), current_user)
+
+    tx_id = uuid.uuid4()
         
     # 2. Execute business logic
     try:
-        new_person = relatives_service.process_new_relative(db, target_id, relative_data)
+        new_person = relatives_service.process_new_relative(db, target_id, relative_data, transaction_id=tx_id)
         full_name = f"{new_person.given_name} {new_person.surname}"
         return {"status": "success", "id": str(new_person.entity_id), "name": full_name}
     except ValueError as ve:
@@ -74,9 +79,11 @@ def update_person(
     # 2. Verify user has permission to edit this branch
     verify_branch_permission(db, str(person.branch_id), current_user)
 
+    tx_id = uuid.uuid4()
+
     # 3. Execute update
     try:
-        updated_person = crud.update_person(db, person_id, person_data)
+        updated_person = crud.update_person(db, person_id, person_data, transaction_id = tx_id)
         return updated_person
     except Exception as e:
         logger.error(f"Failed to update person (id={person_id}): {e}", exc_info=True)
@@ -97,8 +104,10 @@ def anonymise_person(
     # Verify user has permission to edit this branch
     verify_branch_permission(db, str(person.branch_id), current_user)
 
+    tx_id = uuid.uuid4()
+
     try:
-        crud.anonymise_person(db, person)
+        crud.anonymise_person(db, person, transaction_id=tx_id)
         return {"status": "success", "message": f"Person {person_id} has been anonymised."}
     except Exception as e:
         logger.error(f"Failed to anonymise person (id={person_id}): {e}", exc_info=True)
@@ -119,8 +128,10 @@ def delete_person(
     # 2. Verify user has permission to edit this branch
     verify_branch_permission(db, str(person.branch_id), current_user)
 
+    tx_id = uuid.uuid4()
+
     try:
-        crud.soft_delete_person(db, person)
+        crud.soft_delete_person(db, person, tx_id)
         return {"status": "success", "message": f"Person {person_id} has been deactivated."}
     except Exception as e:
         logger.error(f"Failed to deactivate person (id={person_id}): {e}", exc_info=True)

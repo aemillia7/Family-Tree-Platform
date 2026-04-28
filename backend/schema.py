@@ -19,6 +19,8 @@ class NetworkNode(BaseModel):
     last_name: Optional[str] = None
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
+    birth_year: Optional[str] = None
+    death_year: Optional[str] = None
     birth_place: Optional[str] = None
     death_place: Optional[str] = None
     gender: Optional[str] = None

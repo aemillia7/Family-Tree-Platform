@@ -68,7 +68,7 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
     # Add persons (Nodes)
     for p in persons:
         # Check for record_id (SQLAlchemy) or id (Dict/Pydantic)
-        p_id = str(get_val(p, 'record_id', get_val(p, 'id')))
+        p_id = str(get_val(p, 'entity_id', get_val(p, 'id')))
         
         # Explicitly set label="" to suppress Graphviz "size too small for label" warnings,
         # since the backend only calculates geometric layout and the frontend handles text rendering.
@@ -79,7 +79,7 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
 
     # Add family units as invisible anchor nodes, then connect parents and children
     for fam in families:
-        fam_id = str(get_val(fam, 'record_id', get_val(fam, 'id')))
+        fam_id = str(get_val(fam, 'entity_id', get_val(fam, 'id')))
         p1_id = str(get_val(fam, 'partner1_id'))
         p2_id = str(get_val(fam, 'partner2_id', None))
 
@@ -113,7 +113,7 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
     # Parse calculated coordinates and populate output structures
     network_nodes: List[NetworkNode] = []
     for p in persons:
-        p_id = str(get_val(p, 'record_id', get_val(p, 'id')))
+        p_id = str(get_val(p, 'entity_id', get_val(p, 'id')))
         node = G.get_node(p_id)
         pos_str = node.attr.get("pos", "0,0")
         
@@ -124,21 +124,17 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
         
         json_data = get_val(p, 'json_data', {})
         
-        # Support both keys ("birth"/"death") and new keys ("birth_year"/"death_year").
-        # Store full date strings, extract integer year for node card display.
-        import re
-
         def raw_date(val):
             """Return value as string, or None."""
             return str(val) if val is not None else None
 
         if isinstance(json_data, dict):
-            raw_birth = json_data.get('birth_year') or json_data.get('birth')
-            raw_death = json_data.get('death_year') or json_data.get('death')
-            birth_year = raw_date(raw_birth)
-            death_year = raw_date(raw_death)
+            raw_birth = json_data.get('birth_date') or json_data.get('birth_year') or json_data.get('birth')
+            raw_death = json_data.get('death_date') or json_data.get('death_year') or json_data.get('death')
+            birth_date = raw_date(raw_birth)
+            death_date = raw_date(raw_death)
         else:
-            birth_year = death_year = None
+            birth_date = death_date = None
 
         network_nodes.append(NetworkNode(
             id=p_id,
@@ -146,8 +142,10 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
             first_name=get_val(p, 'given_name'),
             last_name=get_val(p, 'surname'),
             gender=get_val(p, 'gender'),
-            birth_year=birth_year,
-            death_year=death_year,
+            birth_date=birth_date,
+            death_date=death_date,
+            birth_year=birth_date,
+            death_year=death_date,
             x=round(x, 2),
             y=round(y, 2)
         ))
