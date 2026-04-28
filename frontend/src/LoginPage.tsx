@@ -84,13 +84,14 @@ function PasswordField({
 }
 
 interface LoginPageProps {
+    initialMode: 'login' | 'signup'
     onLogin: (email: string, password: string) => Promise<void>
     onRegister: (username: string, email: string, password: string) => Promise<void>
     onBack: () => void
 }
 
-export default function LoginPage({ onLogin, onRegister, onBack }: LoginPageProps) {
-    const [mode,     setMode]     = useState<'login' | 'signup'>('login')
+export default function LoginPage({ initialMode, onLogin, onRegister, onBack }: LoginPageProps) {
+    const [mode, setMode] = useState<'login' | 'signup'>(initialMode)
     const [username, setUsername] = useState('')
     const [email,    setEmail]    = useState('admin@radvila-history.com')
     const [password, setPassword] = useState('SecurePassword123!')
@@ -321,7 +322,7 @@ export default function LoginPage({ onLogin, onRegister, onBack }: LoginPageProp
                         fontFamily: 'Georgia, serif', background: 'none', color: '#9a7030',
                         border: '1.5px solid #d4c8a8', cursor: 'pointer', marginBottom: 12,
                     }}>
-                        {mode === 'login' ? 'Sign Up' : 'Back to Log In'}
+                        {mode === 'login' ? 'Sign Up' : 'Log In'}
                     </button>
 
                     {/* Back to splash page */}
