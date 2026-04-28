@@ -180,3 +180,11 @@ class WorkspaceRead(TreeRead):
     Combines the master Tree details with a list of all its associated Branches.
     """
     branches: List[BranchRead] = []
+
+class PermissionCreate(BaseModel):
+    """
+    Schema for granting tree access to another user.
+    Accepts the target user's email and the desired role.
+    """
+    email: EmailStr
+    role: Literal['EDITOR', 'VIEWER']
