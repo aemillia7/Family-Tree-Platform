@@ -8,7 +8,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def _handle_spouse_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+def _handle_spouse_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate, transaction_id: uuid.UUID = None):
     """Business logic to properly configure an internal partner-to-partner record."""
     crud.create_family_record(
         db=db,
@@ -16,10 +16,11 @@ def _handle_spouse_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uu
         partner1_id=target_uuid,
         partner2_id=new_uuid,
         marriage_date=relative_data.marriage_date,
-        marriage_place=relative_data.marriage_place
+        marriage_place=relative_data.marriage_place,
+        transaction_id=transaction_id
     )
 
-def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate, transaction_id: uuid.UUID = None):
     """Business logic defining how to allocate new children mapping to the target's respective single or dual-parent family."""
     families = crud.get_families_by_person(db, target_uuid)
     
@@ -28,7 +29,8 @@ def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uui
         target_family = crud.create_family_record(
             db=db,
             branch_id=branch_uuid,
-            partner1_id=target_uuid
+            partner1_id=target_uuid,
+            transaction_id=transaction_id
         )
     elif len(families) == 1:
         target_family = families[0]
@@ -49,25 +51,28 @@ def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uui
         branch_id=branch_uuid,
         family_id=target_family.entity_id,
         child_person_id=new_uuid,
-        relationship_type=relative_data.child_type
+        relationship_type=relative_data.child_type,
+        transaction_id=transaction_id
     )
 
-def _handle_parent_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+def _handle_parent_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate, transaction_id: uuid.UUID = None):
     """Business logic defining inverse parent setup by creating a new family wrapper where new_person raises target."""
     new_family = crud.create_family_record(
         db=db,
         branch_id=branch_uuid,
-        partner1_id=new_uuid
+        partner1_id=new_uuid,
+        transaction_id=transaction_id
     )
     crud.create_family_child_link(
         db=db,
         branch_id=branch_uuid,
         family_id=new_family.entity_id,
         child_person_id=target_uuid,
-        relationship_type='Biological'
+        relationship_type='Biological',
+        transaction_id=transaction_id
     )
 
-def _handle_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+def _handle_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate, transaction_id: uuid.UUID = None):
     """Logic tracking sibling alignment demanding target origin links exist prior to assignment."""
     links = crud.get_child_links_by_person(db, target_uuid)
     if not links:
@@ -79,10 +84,11 @@ def _handle_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: u
         branch_id=branch_uuid,
         family_id=target_family_id,
         child_person_id=new_uuid,
-        relationship_type=relative_data.child_type
+        relationship_type=relative_data.child_type,
+        transaction_id=transaction_id
     )
 
-def _handle_half_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate):
+def _handle_half_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate, transaction_id: uuid.UUID = None):
     """Logic separating half-siblings defining distinct unique Families under one unified shared parent."""
     if not relative_data.shared_parent_id:
         raise ValueError("shared_parent_id is required for half sibling")
@@ -105,7 +111,8 @@ def _handle_half_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uu
     new_family = crud.create_family_record(
         db=db,
         branch_id=branch_uuid,
-        partner1_id=shared_parent_uuid
+        partner1_id=shared_parent_uuid,
+        transaction_id=transaction_id
     )
     
     crud.create_family_child_link(
@@ -113,10 +120,11 @@ def _handle_half_sibling_creation(db: Session, branch_uuid: uuid.UUID, target_uu
         branch_id=branch_uuid,
         family_id=new_family.entity_id,
         child_person_id=new_uuid,
-        relationship_type=relative_data.child_type
+        relationship_type=relative_data.child_type,
+        transaction_id=transaction_id
     )
 
-def process_new_relative(db: Session, target_id: str, relative_data: RelativeCreate) -> Person:
+def process_new_relative(db: Session, target_id: str, relative_data: RelativeCreate, transaction_id: uuid.UUID = None) -> Person:
     """
     Main orchestrator for wrapping creation business logic dynamically responding 
     to precise tree relationship definitions effectively mapped within single transactions.
@@ -139,25 +147,26 @@ def process_new_relative(db: Session, target_id: str, relative_data: RelativeCre
             birth_date=relative_data.birth_date,
             death_date=relative_data.death_date,
             birth_place=relative_data.birth_place,
-            death_place=relative_data.death_place
+            death_place=relative_data.death_place,
+            transaction_id=transaction_id
         )
         
         new_entity_id = new_person.entity_id
         
         if relative_data.relationship == 'spouse':
-            _handle_spouse_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
+            _handle_spouse_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data, transaction_id=transaction_id)
             
         elif relative_data.relationship == 'child':
-            _handle_child_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
+            _handle_child_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data, transaction_id=transaction_id)
             
         elif relative_data.relationship == 'parent':
-            _handle_parent_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
+            _handle_parent_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data, transaction_id=transaction_id)
             
         elif relative_data.relationship == 'sibling':
-            _handle_sibling_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
+            _handle_sibling_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data, transaction_id=transaction_id)
             
         elif relative_data.relationship == 'half_sibling':
-            _handle_half_sibling_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data)
+            _handle_half_sibling_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data, transaction_id=transaction_id)
 
         db.commit()
         return new_person

@@ -1,5 +1,6 @@
-from models import User, Tree, Branch, TreePermission
+from models import User, Tree, Branch, TreePermission, Person
 import uuid
+from datetime import datetime, timezone
 
 def _get_auth_headers(client, user_payload):
     """Helper to register and login a user, returning auth headers and the user email."""
@@ -459,3 +460,74 @@ def test_revoke_tree_permission_self_fails(client, db_session):
     # Assert
     assert res.status_code == 400
     assert "revoke your own" in res.json()["detail"]
+
+def test_undo_last_change_success(client, db_session):
+    """
+    Verify POST /api/{branch_id}/undo successfully reverts the last transaction 
+    by deactivating the actively created records.
+    """
+    # 1. Setup authenticated user, tree, and branch
+    user_payload = {"username": "undo_user", "email": "undo@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, user_payload)
+    user = db_session.query(User).filter(User.email == "undo@example.com").first()
+
+    tree = Tree(name="Undo Test Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    perm = TreePermission(user_id=user.id, tree_id=tree.id, role="OWNER")
+    branch = Branch(name="master", tree_id=tree.id, owner_id=user.id)
+    db_session.add_all([perm, branch])
+    db_session.commit()
+
+    # 2. Simulate a user action by injecting a Person record with a transaction_id
+    mock_transaction_id = uuid.uuid4()
+    person = Person(
+        branch_id=branch.id,
+        is_active=True,
+        valid_from=datetime.now(timezone.utc),
+        transaction_id=mock_transaction_id,
+        json_data={"first_name": "Test", "last_name": "Subject"}
+    )
+    db_session.add(person)
+    db_session.commit()
+
+    # 3. Act: Trigger the undo endpoint
+    res = client.post(f"/api/{branch.id}/undo", headers=headers)
+
+    # 4. Assert: Ensure the API responds with success
+    assert res.status_code == 200
+    assert "successfully" in res.json()["message"]
+
+    # 5. Assert: Verify the database state reflects the SCD2 soft-delete (Hard Revert)
+    db_session.expire_all()
+    reverted_person = db_session.query(Person).filter_by(record_id=person.record_id).first()
+    assert reverted_person.is_active is False
+    assert reverted_person.valid_to is not None
+
+
+def test_undo_last_change_empty_history(client, db_session):
+    """
+    Negative Test: Verify POST /api/{branch_id}/undo handles cases gracefully 
+    where no transaction history exists on the branch.
+    """
+    # 1. Setup authenticated user, tree, and a completely fresh branch
+    user_payload = {"username": "empty_undo", "email": "empty@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, user_payload)
+    user = db_session.query(User).filter(User.email == "empty@example.com").first()
+
+    tree = Tree(name="Empty History Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    perm = TreePermission(user_id=user.id, tree_id=tree.id, role="OWNER")
+    branch = Branch(name="fresh-branch", tree_id=tree.id, owner_id=user.id)
+    db_session.add_all([perm, branch])
+    db_session.commit()
+
+    # 2. Act: Try to undo on a branch with 0 persons/transactions
+    res = client.post(f"/api/{branch.id}/undo", headers=headers)
+
+    # 3. Assert: The endpoint should safely return a 400 Bad Request
+    assert res.status_code == 400
+    assert "No valid transaction history" in res.json()["detail"]

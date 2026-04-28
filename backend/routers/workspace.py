@@ -9,6 +9,10 @@ import crud
 from crud import create_tree, create_branch
 from security import get_current_user
 from models import User
+from dependencies import verify_branch_permission
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api",
@@ -245,3 +249,24 @@ def revoke_tree_permission(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to revoke permissions: {str(e)}"
         )
+
+# network.py (or another appropriate router)
+@router.post("/{branch_id}/undo")
+def undo_last_change(
+    branch_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Reverts the most recent transaction on the specified branch."""
+    # Verify permissions first
+    verify_branch_permission(db, branch_id, current_user)
+    
+    try:
+        crud.undo_last_transaction(db, branch_id)
+        return {"status": "success", "message": "Last action undone successfully."}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        logger.error(f"Failed to undo last action: {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Internal server error during undo.")

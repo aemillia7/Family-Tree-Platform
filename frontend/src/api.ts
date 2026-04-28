@@ -1,7 +1,7 @@
 // API Client Component
 // All HTTP communication with the backend lives here.
 
-const BASE_URL = 'http://193.219.42.55:8000'
+const BASE_URL = 'http://localhost:8000'
 
 export interface NetworkNode {
     id: string
@@ -32,8 +32,8 @@ export interface NetworkData {
 export interface CreatePersonPayload {
     first_name: string
     last_name: string
-    birth_year: string | null
-    death_year?: string | null
+    birth_date: string | null
+    death_date?: string | null
     gender: string
     branch_id: string
     relationship?: string
@@ -45,8 +45,8 @@ export interface CreatePersonPayload {
 export interface UpdatePersonPayload {
     first_name?: string
     last_name?: string
-    birth_year?: string | null
-    death_year?: string | null
+    birth_date?: string | null
+    death_date?: string | null
     gender?: string
     details?: Record<string, any>
 }
@@ -213,4 +213,22 @@ export async function createBranch(
     })
     if (!res.ok) throw new Error('Failed to create branch')
     return res.json()
+}
+
+export async function undoLastChange(
+    branchId: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/${branchId}/undo`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+        },
+    })
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to undo last change')
+    }
 }

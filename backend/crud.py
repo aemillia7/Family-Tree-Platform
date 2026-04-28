@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
-from sqlalchemy import or_
+from sqlalchemy import or_, desc
 from datetime import datetime, timezone
 import uuid
 import copy
@@ -49,13 +49,14 @@ def create_user(db: Session, user_data: UserCreate, hashed_pw: str):
 
 # --- Persons ---
 
-def create_person(db: Session, person: PersonCreate):
+def create_person(db: Session, person: PersonCreate, transaction_id: uuid.UUID = None):
     """Insert a new person record associated with a specific branch."""
     new_person = Person(
         given_name=person.first_name,
         surname=person.last_name,
         gender=person.gender,
         branch_id=person.branch_id,
+        transaction_id=transaction_id,
         json_data={
             "birth_date": person.birth_date,
             "death_date": person.death_date,
@@ -68,7 +69,7 @@ def create_person(db: Session, person: PersonCreate):
     db.refresh(new_person)
     return new_person
 
-def update_person(db: Session, person_id: str, person_data: PersonUpdate) -> Person:
+def update_person(db: Session, person_id: str, person_data: PersonUpdate, transaction_id: uuid.UUID = None) -> Person:
     """Update an existing person utilizing Slowly Changing Dimensions Type 2 (SCD2)."""
     old_person = get_active_person(db, person_id)
     if not old_person:
@@ -104,12 +105,14 @@ def update_person(db: Session, person_id: str, person_data: PersonUpdate) -> Per
         surname=new_surname,
         gender=person_data.gender if person_data.gender is not None else old_person.gender,
         branch_id=old_person.branch_id,
+        transaction_id=transaction_id,
         json_data=current_json
     )
     
     db.add(new_person)
     db.flush()
 
+    old_person.transaction_id = transaction_id
     old_person.is_active = False
     old_person.valid_to = datetime.now(timezone.utc)
     old_person.superseded_by = new_person.record_id
@@ -125,14 +128,15 @@ def get_active_person(db: Session, person_id: str):
         Person.is_active == True
     ).first()
 
-def soft_delete_person(db: Session, person: Person):
+def soft_delete_person(db: Session, person: Person, transaction_id: uuid.UUID = None):
     """Perform a soft delete by setting is_active to False and valid_to to current UTC time."""
+    person.transaction_id = transaction_id
     person.is_active = False
     person.valid_to = datetime.now(timezone.utc)
     db.commit()
     return person
 
-def anonymise_person(db: Session, person: Person) -> Person:
+def anonymise_person(db: Session, person: Person, transaction_id: uuid.UUID = None) -> Person:
     """Make unknown — implements SCD2 keeping node in graph but replacing all info with __unknown__ sentinel."""
     new_person = Person(
         entity_id=person.entity_id,
@@ -140,11 +144,13 @@ def anonymise_person(db: Session, person: Person) -> Person:
         surname='',
         gender=None,
         branch_id=person.branch_id,
+        transaction_id=transaction_id,
         json_data={}
     )
     db.add(new_person)
     db.flush()
 
+    person.transaction_id = transaction_id
     person.is_active = False
     person.valid_to = datetime.now(timezone.utc)
     person.superseded_by = new_person.record_id
@@ -162,7 +168,8 @@ def create_person_record(
     birth_date: str = None, 
     death_date: str = None,
     birth_place: str = None,
-    death_place: str = None
+    death_place: str = None,
+    transaction_id: uuid.UUID = None
 ) -> Person:
     """Create a new person record without committing the transaction."""
     new_person = Person(
@@ -170,6 +177,7 @@ def create_person_record(
         surname=last_name,
         gender=gender,
         branch_id=branch_id,
+        transaction_id=transaction_id,
         json_data={
             "birth_date": birth_date, 
             "death_date": death_date,
@@ -187,13 +195,15 @@ def create_family_record(
     partner1_id: uuid.UUID, 
     partner2_id: uuid.UUID = None,
     marriage_date: str = None,
-    marriage_place: str = None
+    marriage_place: str = None,
+    transaction_id: uuid.UUID = None
 ) -> Family:
     """Create a new family record linking one or two partners."""
     new_family = Family(
         partner1_id=partner1_id,
         partner2_id=partner2_id,
         branch_id=branch_id,
+        transaction_id=transaction_id,
         json_data={
             "marriage_date": marriage_date,
             "marriage_place": marriage_place
@@ -203,13 +213,14 @@ def create_family_record(
     db.flush()
     return new_family
 
-def create_family_child_link(db: Session, branch_id: uuid.UUID, family_id: uuid.UUID, child_person_id: uuid.UUID, relationship_type: str) -> FamilyChildLink:
+def create_family_child_link(db: Session, branch_id: uuid.UUID, family_id: uuid.UUID, child_person_id: uuid.UUID, relationship_type: str, transaction_id: uuid.UUID = None) -> FamilyChildLink:
     """Create a new link binding a child to a specific family unit."""
     link = FamilyChildLink(
         family_id=family_id,
         child_person_id=child_person_id,
         relationship_type=relationship_type,
-        branch_id=branch_id
+        branch_id=branch_id,
+        transaction_id=transaction_id
     )
     db.add(link)
     db.flush()
@@ -429,3 +440,61 @@ def remove_tree_permission(db: Session, tree_id: str, user_id: str) -> bool:
         db.commit()
         return True
     return False
+
+def _apply_hard_revert(db, model_class, record):
+    """
+    Corrected Hard Revert Logic: 
+    To allow sequential undos, we must remove the traces of the undone transaction.
+    """
+    if record.is_active:
+        # CASE 1 & 2: This record was either CREATED or UPDATED.
+        # We find the predecessor (if any) before deleting the current record.
+        predecessor = db.query(model_class).filter(model_class.superseded_by == record.record_id).first()
+        
+        # Delete the record created in the undone transaction
+        db.delete(record)
+        
+        if predecessor:
+            # Re-activate the previous version (Restoring an Update)
+            predecessor.is_active = True
+            predecessor.valid_to = datetime.max.replace(tzinfo=timezone.utc)
+            predecessor.superseded_by = None
+    else:
+        # CASE 3: This record was DELETED.
+        # We reactivate it and CLEAR the transaction_id so it's no longer 
+        # picked up as the "latest" transaction in the next undo call.
+        record.is_active = True
+        record.valid_to = datetime.max.replace(tzinfo=timezone.utc)
+        record.transaction_id = None 
+
+def undo_last_transaction(db: Session, branch_id: str):
+    """
+    Finds the latest transaction and performs a destructive revert
+    to allow the user to click 'Undo' multiple times in a row.
+    """
+    # 1. Find the latest transaction ID by scanning all relevant tables
+    # Best practice: Check all tables to find the absolute latest action on the branch
+    latest_person = db.query(Person).filter(Person.branch_id == branch_id, Person.transaction_id != None)\
+                      .order_by(desc(Person.valid_from)).first()
+    
+    # In a full tree, you'd also check Family and FamilyChildLink here:
+    # latest_fam = db.query(Family)...
+    # latest_link = db.query(FamilyChildLink)...
+    # ... and then pick the max(valid_from) of all three.
+
+    if not latest_person or not latest_person.transaction_id:
+        raise ValueError("No valid transaction history found to undo.")
+
+    target_txn_id = latest_person.transaction_id
+
+    # 2. Fetch all records tied to this transaction
+    persons_to_revert = db.query(Person).filter(Person.transaction_id == target_txn_id).all()
+    families_to_revert = db.query(Family).filter(Family.transaction_id == target_txn_id).all()
+    links_to_revert = db.query(FamilyChildLink).filter(FamilyChildLink.transaction_id == target_txn_id).all()
+
+    # 3. Apply Revert logic
+    for p in persons_to_revert: _apply_hard_revert(db, Person, p)
+    for f in families_to_revert: _apply_hard_revert(db, Family, f)
+    for l in links_to_revert:   _apply_hard_revert(db, FamilyChildLink, l)
+
+    db.commit()

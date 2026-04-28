@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import './App.css'
 import NetworkGraph from './NetworkGraph'
 import { PersonSidebar, AddMemberPopup, EditPersonPopup } from './PersonForm'
-import { login, register, fetchNetwork, createPerson, updatePerson, deletePerson, anonymisePerson, fetchWorkspaces, createTree, createBranch } from './api'
+import { login, register, fetchNetwork, createPerson, updatePerson, deletePerson, anonymisePerson, fetchWorkspaces, createTree, createBranch, undoLastChange } from './api'
 import type { NetworkData, NetworkNode, WorkspaceRead } from './api'
 import LoginPage from './LoginPage'
 import landingBg    from './assets/background.jpg'
@@ -176,11 +176,12 @@ export default function App() {
     // ── Add person ─────────────────────────────────────────────────
     const handleAddPerson = async (payload: {
         first_name: string; last_name: string
-        birth_year: number | null; gender: string; branch_id: string
-        relationship: string
+        birth_date: string | null; death_date?: string | null
+        gender: string; branch_id: string
+        relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
         shared_parent_id?: string
         coparent_id?: string
-        child_type?: string
+        child_type?: 'Biological' | 'Adopted' | 'Stepchild' | 'Foster'
     }) => {
         if (!authToken || !activeBranchId) throw new Error('Not authenticated')
         const finalPayload = { ...payload, branch_id: activeBranchId }
@@ -191,7 +192,7 @@ export default function App() {
     // ── Edit person ────────────────────────────────────────────────
     const handleEditPerson = async (payload: {
         first_name: string; last_name: string
-        birth_year: number | null; gender: string
+        birth_date: string | null; death_date?: string | null; gender: string
         details?: Record<string, any>
     }) => {
         if (!authToken || !selectedId) throw new Error('Not authenticated')
@@ -265,6 +266,17 @@ export default function App() {
         } catch (err: any) {
             console.error('Failed to create branch:', err)
             alert('Error: ' + err.message)
+        }
+    }
+
+    // ── Undo last change ───────────────────────────────────────────
+    const handleUndo = async () => {
+        if (!authToken || !activeBranchId) return
+        try {
+            await undoLastChange(activeBranchId, authToken)
+            await loadGraph()
+        } catch (err: any) {
+            alert('Could not undo: ' + err.message)
         }
     }
 
@@ -383,6 +395,18 @@ export default function App() {
                                 fontFamily: 'Georgia, serif',
                             }}>
                             + Branch
+                        </button>
+
+                        <button
+                            onClick={handleUndo}
+                            disabled={isLoading || !activeBranchId}
+                            style={{
+                                background: 'transparent', border: `1px solid ${C.navMuted}`,
+                                borderRadius: 4, color: C.navMuted, fontSize: 12,
+                                padding: '4px 8px', cursor: (isLoading || !activeBranchId) ? 'not-allowed' : 'pointer',
+                                fontFamily: 'Georgia, serif',
+                            }}>
+                            ⟲ Undo
                         </button>
                     </div>
                 </div>

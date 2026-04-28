@@ -40,8 +40,8 @@ interface AddMemberProps {
     onSubmit: (payload: {
         first_name: string
         last_name: string
-        birth_year: string | null
-        death_year?: string | null
+        birth_date: string | null
+        death_date?: string | null
         gender: string
         branch_id: string
         relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
@@ -124,8 +124,8 @@ export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, on
             await onSubmit({
                 first_name:   form.first_name,
                 last_name:    form.last_name,
-                birth_year:   birthYear,
-                death_year:   deathYear,
+                birth_date:   birthYear,
+                death_date:   deathYear,
                 gender:       form.gender,
                 branch_id:    activeBranchId,
                 relationship: isFirstPerson ? 'child' : form.relationship,
@@ -273,7 +273,8 @@ interface EditPersonProps {
     onSubmit: (payload: {
         first_name: string
         last_name: string
-        birth_year: number | null
+        birth_date: string | null
+        death_date?: string | null
         gender: string
         details?: Record<string, any>
     }) => Promise<void>
@@ -314,10 +315,10 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
             await onSubmit({
                 first_name: form.first_name,
                 last_name:  form.last_name,
-                birth_year: birthYear,
+                birth_date: birthYear,
                 gender:     form.gender,
                 details: {
-                    death_year: deathYear,
+                    death_date: deathYear,
                 },
             })
             setMsg('✓ Updated!')
