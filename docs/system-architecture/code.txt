@@ -11,31 +11,27 @@ workspace "Family Tree Management System" "Component-level architecture" {
             frontend = container "Frontend Application" "User interface" "React" {
                 tags "Frontend"
 
-                appShell = component "Application Shell Component" "Main page, routing, and navigation" {
+                appShell = component "Application Shell Component" "Controls what the user sees and manages all application data" {
                     tags "FrontendComponent"
                 }
 
-                authComponent = component "Authentication Component" "Handles user login and authentication" {
+                authComponent = component "Authentication Component" "Handles user login and registration" {
                     tags "FrontendComponent"
                 }
 
-                personUI = component "Person Management Component" "Create and edit persons" {
+                personUI = component "Person Management Component" "Manages adding, editing and relating persons" {
                     tags "FrontendComponent"
                 }
 
-                relationshipUI = component "Relationship Management Component" "Create and manage relationships" {
+                treeUI = component "Tree Visualization Component" "Displays the family tree" {
                     tags "FrontendComponent"
                 }
 
-                treeUI = component "Tree Visualization Component" "Displays family tree structures" {
+                subtreeUI = component "Branch Management Component" "Handles branch creation and merging" {
                     tags "FrontendComponent"
                 }
 
-                subtreeUI = component "SubTree Management Component" "Handles subtree creation and merging" {
-                    tags "FrontendComponent"
-                }
-
-                apiClient = component "API Client Component" "Handles HTTP communication with backend" {
+                apiClient = component "API Client Component" "Handles all HTTP communication with the backend" {
                     tags "APIClient"
                 }
             }
@@ -43,19 +39,19 @@ workspace "Family Tree Management System" "Component-level architecture" {
             backend = container "Backend Application" "REST API and business logic" "FastAPI" {
                 tags "Backend"
 
-                apiComponent = component "API Component" "Exposes and routes REST API endpoints" {
+                apiComponent = component "API Component" "Receives requests, validates tokens and checks permissions" {
                     tags "BackendAPI"
                 }
 
-                serviceComponent = component "Business Logic Component" "Implements application business rules" {
+                serviceComponent = component "Business Logic Component" "Handles family relationship logic" {
                     tags "BackendComponent"
                 }
 
-                repositoryComponent = component "Data Access Component" "Handles all database read and write operations" {
+                layoutComponent = component "Graph Layout Component" "Computes person node positions and relationship paths" {
                     tags "BackendComponent"
                 }
 
-                domainComponent = component "Domain Model Component" "Core entities: Person, Relationship, SubTree, MergeMapping" {
+                repositoryComponent = component "Data Access Component" "Handles all database interactions" {
                     tags "BackendComponent"
                 }
             }
@@ -66,60 +62,55 @@ workspace "Family Tree Management System" "Component-level architecture" {
 
         }
 
+        # User entry points
+        user -> familyTreeSystem.frontend.authComponent "Submits login or registration"
+        user -> familyTreeSystem.frontend.appShell "Uses the application"
 
-        # User → Frontend
-        user -> familyTreeSystem.frontend.authComponent "Logs in"
-        user -> familyTreeSystem.frontend.appShell "Uses application"
+        # Authentication flow
+        familyTreeSystem.frontend.authComponent -> familyTreeSystem.frontend.apiClient "Sends credentials"
+        familyTreeSystem.frontend.apiClient -> familyTreeSystem.frontend.authComponent "Returns access token"
+        familyTreeSystem.frontend.authComponent -> familyTreeSystem.frontend.appShell "Passes token on successful login"
 
-        # Frontend internal relationships
-        familyTreeSystem.frontend.authComponent -> familyTreeSystem.frontend.apiClient "Sends login request"
+        # App Shell sends each component what it needs to display
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.personUI "Sends active person and branch"
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.treeUI "Sends nodes and edges to draw"
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.subtreeUI "Sends available branches and active branch"
 
-        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.personUI
-        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.relationshipUI
-        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.treeUI
-        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.subtreeUI
+        # App Shell is the only component that calls the API Client
+        familyTreeSystem.frontend.appShell -> familyTreeSystem.frontend.apiClient "Sends data requests"
+        familyTreeSystem.frontend.apiClient -> familyTreeSystem.frontend.appShell "Returns response data"
 
-        familyTreeSystem.frontend.personUI -> familyTreeSystem.frontend.apiClient
-        familyTreeSystem.frontend.relationshipUI -> familyTreeSystem.frontend.apiClient
-        familyTreeSystem.frontend.treeUI -> familyTreeSystem.frontend.apiClient
-        familyTreeSystem.frontend.subtreeUI -> familyTreeSystem.frontend.apiClient
-
-        # Frontend → Backend
+        # Frontend to Backend
         familyTreeSystem.frontend.apiClient -> familyTreeSystem.backend.apiComponent "Sends REST API requests"
+        familyTreeSystem.backend.apiComponent -> familyTreeSystem.frontend.apiClient "Returns response"
 
-        # Backend internal flow
-        familyTreeSystem.backend.apiComponent -> familyTreeSystem.backend.serviceComponent "Delegates to business logic"
-        familyTreeSystem.backend.serviceComponent -> familyTreeSystem.backend.repositoryComponent "Accesses data"
-        familyTreeSystem.backend.repositoryComponent -> familyTreeSystem.backend.domainComponent "Maps to domain models"
-        familyTreeSystem.backend.repositoryComponent -> familyTreeSystem.database "Reads and writes data"
+        # Backend write path
+        familyTreeSystem.backend.apiComponent -> familyTreeSystem.backend.serviceComponent "Sends person and relationship operations"
+        familyTreeSystem.backend.serviceComponent -> familyTreeSystem.backend.repositoryComponent "Writes person, family and child link records"
+
+        # Backend read path
+        familyTreeSystem.backend.apiComponent -> familyTreeSystem.backend.layoutComponent "Sends tree visualisation requests"
+        familyTreeSystem.backend.layoutComponent -> familyTreeSystem.backend.repositoryComponent "Requests persons, families and child links"
+
+        # Data access to database
+        familyTreeSystem.backend.repositoryComponent -> familyTreeSystem.database "Stores and fetches data"
 
     }
 
 
     views {
 
-        systemContext familyTreeSystem {
-            include *
-            autolayout lr
-        }
-
-        container familyTreeSystem {
-            include *
-            autolayout tb
-        }
-
         component familyTreeSystem.frontend {
             include *
-            autolayout tb
+            autolayout lr
             description "Frontend components"
         }
 
         component familyTreeSystem.backend {
             include *
-            autolayout tb
+            autolayout lr
             description "Backend components"
         }
-
 
         styles {
 
@@ -169,12 +160,6 @@ workspace "Family Tree Management System" "Component-level architecture" {
                 background #d4edda
                 color #000000
                 shape RoundedBox
-            }
-
-            element "DomainModel" {
-                background #fff3cd
-                color #000000
-                shape Hexagon
             }
 
         }
