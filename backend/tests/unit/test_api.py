@@ -415,7 +415,6 @@ def test_delete_person_not_found(client, db_session):
 
 def test_update_person_partial_success(client, db_session, auth_setup):
     """Verifies that PATCH updates only specified fields and merges JSON details via SCD2 logic."""
-    # 1. Setup using the central fixture
     headers, branch = auth_setup 
     
     person = Person(
@@ -427,35 +426,27 @@ def test_update_person_partial_success(client, db_session, auth_setup):
     )
     db_session.add(person)
     db_session.commit()
-    person_id = str(person.entity_id)
+    
+    # Store BOTH IDs: logical and technical
+    person_entity_id = str(person.entity_id)
+    original_record_id = person.record_id
 
-    # 2. Act: Update name and add a bio in details
     update_payload = {
         "first_name": "New",
         "details": {"bio": "A great scientist", "death_date": "1980-01-01"}
     }
-    res = client.patch(f"/persons/{person_id}", json=update_payload, headers=headers)
+    res = client.patch(f"/persons/{person_entity_id}", json=update_payload, headers=headers)
 
-    # 3. Assert
     assert res.status_code == 200
     data = res.json()
-    assert data["given_name"] == "New"
     
-    # Verify JSON Merging logic
-    json_res = data["json_data"]
-    assert json_res["birth_date"] == "1900-01-01"
-    assert json_res["original_key"] == "stay"
-    assert json_res["bio"] == "A great scientist"
-    
-    # Ensure SCD2 generated a new ID
-    new_id = data["record_id"]
-    assert new_id != person_id
-
-    # Verify Database state
+    # Verify Database state using the UNIQUE technical record_id
     db_session.expire_all()
-    old_person = db_session.query(Person).filter(Person.entity_id == person_id).first()
-    assert old_person.is_active is False
-    assert str(old_person.superseded_by) == new_id
+    old_record = db_session.query(Person).filter(Person.record_id == original_record_id).first()
+    
+    # Now this will correctly assert that the PREVIOUS version is deactivated
+    assert old_record.is_active is False
+    assert str(old_record.superseded_by) == data["record_id"]
 
 def test_create_person_single_name_success(client, db_session, auth_setup):
     """

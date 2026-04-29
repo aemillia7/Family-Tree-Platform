@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
-from sqlalchemy import or_, desc
+from sqlalchemy import or_, desc, func
 from datetime import datetime, timezone
 import uuid
 import copy
@@ -498,3 +498,41 @@ def undo_last_transaction(db: Session, branch_id: str):
     for l in links_to_revert:   _apply_hard_revert(db, FamilyChildLink, l)
 
     db.commit()
+
+def get_latest_persons_by_branch(db: Session, branch_id: str):
+    """Fetch the latest record (active or inactive) for each entity in a branch."""
+    subquery = db.query(
+        Person.entity_id, 
+        func.max(Person.valid_from).label('max_date') 
+    ).filter(Person.branch_id == branch_id).group_by(Person.entity_id).subquery()
+    
+    return db.query(Person).join(
+        subquery, 
+        (Person.entity_id == subquery.c.entity_id) & (Person.valid_from == subquery.c.max_date)
+    ).filter(Person.branch_id == branch_id).all()
+
+def get_all_persons_by_branch_including_inactive(db: Session, branch_id: str):
+    """Fetch all latest persons (used to detect soft-deletes in target)."""
+    return get_latest_persons_by_branch(db, branch_id)
+
+def get_active_person_by_branch(db: Session, entity_id: str, branch_id: str):
+    """Fetch a specific active person within a precise branch."""
+    return db.query(Person).filter(
+        Person.entity_id == entity_id, 
+        Person.branch_id == branch_id,
+        Person.is_active == True
+    ).first()
+
+def get_active_families_by_person_and_branch(db: Session, entity_id: str, branch_id: str):
+    return db.query(Family).filter(
+        or_(Family.partner1_id == entity_id, Family.partner2_id == entity_id),
+        Family.branch_id == branch_id,
+        Family.is_active == True
+    ).all()
+
+def get_active_child_links_by_person_and_branch(db: Session, entity_id: str, branch_id: str):
+    return db.query(FamilyChildLink).filter(
+        FamilyChildLink.child_person_id == entity_id,
+        FamilyChildLink.branch_id == branch_id,
+        FamilyChildLink.is_active == True
+    ).all()

@@ -495,15 +495,16 @@ def test_undo_last_change_success(client, db_session):
     # 3. Act: Trigger the undo endpoint
     res = client.post(f"/api/{branch.id}/undo", headers=headers)
 
-    # 4. Assert: Ensure the API responds with success
+    # 4. Assert
     assert res.status_code == 200
     assert "successfully" in res.json()["message"]
 
-    # 5. Assert: Verify the database state reflects the SCD2 soft-delete (Hard Revert)
+    # 5. Assert: Verify the record is GONE (Hard Revert)
     db_session.expire_all()
     reverted_person = db_session.query(Person).filter_by(record_id=person.record_id).first()
-    assert reverted_person.is_active is False
-    assert reverted_person.valid_to is not None
+    
+    # Because our new logic uses db.delete() for newly created records:
+    assert reverted_person is None
 
 
 def test_undo_last_change_empty_history(client, db_session):
