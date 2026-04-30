@@ -227,7 +227,7 @@ export default function NetworkGraph({
                         e.stopPropagation();
                         if (!edge.fam_id) return;
                         // Toggle lock: clicking same family unlocks, clicking another locks it
-                        setLockedFamId(prev => prev === edge.fam_id ? null : edge.fam_id);
+                        setLockedFamId(prev => prev === edge.fam_id ? null : (edge.fam_id ?? null))
                     }}
                     style={{ cursor: 'pointer', transition: 'opacity 0.3s' }}
                     opacity={opacity}
@@ -427,21 +427,26 @@ export default function NetworkGraph({
                 }}>
                     <div style={{ fontSize: 50 }}>🌱</div>
                     <div style={{ fontSize: 20, fontFamily: 'Georgia, serif', marginBottom: 16 }}>Your tree is empty</div>
-                    <button 
-                        onClick={onAddFirstPerson}
-                        style={{
-                            padding: '10px 20px', 
-                            fontSize: 14, 
-                            fontFamily: 'Georgia, serif',
-                            backgroundColor: C.brown, 
-                            color: '#fff', 
-                            border: 'none', 
-                            borderRadius: 8, 
-                            cursor: 'pointer'
-                        }}
-                    >
-                        Add First Person
-                    </button>
+                    <button
+                    onMouseDown={e => e.stopPropagation()}
+                    onClick={e => {
+                    e.stopPropagation()
+                    console.log('NetworkGraph Add First Person clicked')
+                    onAddFirstPerson?.()
+                }}
+                style={{
+                    padding: '10px 20px',
+                    fontSize: 14,
+                    fontFamily: 'Georgia, serif',
+                    backgroundColor: C.brown,
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: 8,
+                    cursor: 'pointer'
+                }}
+            >
+                Add First Person
+            </button>
                 </div>
             ) : (
                 <svg 
