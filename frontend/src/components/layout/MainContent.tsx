@@ -1,0 +1,63 @@
+import NetworkGraph from '../../NetworkGraph'
+import { PersonSidebar } from '../../PersonForm'
+import type { NetworkData, NetworkNode } from '../../api'
+
+type Props = {
+    networkData: NetworkData
+    selectedId: string | null
+    selectedNode: NetworkNode | null
+    showAdd: boolean
+    showEdit: boolean
+    isLoading: boolean
+    onSelectPerson: (id: string | null) => void
+    onAddMember: () => void
+    onEditPerson: () => void
+    onDeletePerson: () => void
+    onAnonymisePerson: () => void
+    onPlusClick: (id: string) => void
+    onAddFirstPerson: () => void
+    onCloseSidebar: () => void
+}
+
+export default function MainContent({
+    networkData,
+    selectedId,
+    selectedNode,
+    showAdd,
+    showEdit,
+    isLoading,
+    onSelectPerson,
+    onAddMember,
+    onEditPerson,
+    onDeletePerson,
+    onAnonymisePerson,
+    onPlusClick,
+    onAddFirstPerson,
+    onCloseSidebar,
+}: Props) {
+    return (
+        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+            {selectedNode && !showAdd && !showEdit && (
+                <PersonSidebar
+                    key={selectedNode.id}
+                    node={selectedNode}
+                    onClose={onCloseSidebar}
+                    onAddMember={onAddMember}
+                    onEdit={onEditPerson}
+                    onDelete={onDeletePerson}
+                    onAnonymise={onAnonymisePerson}
+                />
+            )}
+
+            <NetworkGraph
+                nodes={networkData.nodes}
+                edges={networkData.edges}
+                selectedId={selectedId}
+                isLoading={isLoading}
+                onNodeSelect={onSelectPerson}
+                onPlusClick={onPlusClick}
+                onAddFirstPerson={onAddFirstPerson}
+            />
+        </div>
+    )
+}
