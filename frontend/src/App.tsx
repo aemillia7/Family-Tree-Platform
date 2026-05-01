@@ -1,6 +1,3 @@
-// Application Shell Component
-// Coordinates auth, data fetching, layout, and wires up all sub-components.
-
 import { useState, useEffect } from 'react'
 import './App.css'
 import { AddMemberPopup, EditPersonPopup } from './PersonForm'
@@ -26,6 +23,7 @@ export default function App() {
     const [showCreateBranch, setShowCreateBranch] = useState(false)
     const [newBranchName,    setNewBranchName]    = useState('')
     const [branchType,       setBranchType]       = useState<'empty' | 'copy'>('copy')
+    const [focusNodeId,      setFocusNodeId]      = useState<string | null>(null)
 
     useEffect(() => {
         window.history.scrollRestoration = 'manual'
@@ -77,9 +75,11 @@ export default function App() {
 
     const isLoading = isWorkspaceLoading || isNetworkLoading
 
-
+    // ── Search select ──────────────────────────────────────────────
     const handleSearchSelect = (node: NetworkNode) => {
         setSelectedId(node.id)
+        setFocusNodeId(node.id)
+        setTimeout(() => setFocusNodeId(null), 500)
     }
 
     // ── Add person ─────────────────────────────────────────────────
@@ -90,22 +90,22 @@ export default function App() {
     // ── Edit person ────────────────────────────────────────────────
     const handleEditPerson = async (payload: any) => {
         if (!selectedId) return
-            await editPerson(selectedId, payload)
+        await editPerson(selectedId, payload)
     }
 
     // ── Delete person ──────────────────────────────────────────────
     const handleDeletePerson = async () => {
         if (!selectedId) return
-            await deletePersonById(selectedId)
-            setSelectedId(null)
-        }
+        await deletePersonById(selectedId)
+        setSelectedId(null)
+    }
 
     // ── Anonymise person (make unknown) ────────────────────────────
     const handleAnonymisePerson = async () => {
         if (!selectedId) return
-            await anonymisePersonById(selectedId)
-            setSelectedId(null)
-        }
+        await anonymisePersonById(selectedId)
+        setSelectedId(null)
+    }
 
     // ── Create tree ────────────────────────────────────────────────
     const handleCreateTree = async () => {
@@ -198,12 +198,13 @@ export default function App() {
                 showAdd={showAdd}
                 showEdit={showEdit}
                 isLoading={isLoading}
+                focusNodeId={focusNodeId}
                 onSelectPerson={id => {
                     setSelectedId(id)
-                        if (!id) {
-                            setShowAdd(false)
-                            setShowEdit(false)
-                        }
+                    if (!id) {
+                        setShowAdd(false)
+                        setShowEdit(false)
+                    }
                 }}
 
                 onAddMember={() => setShowAdd(true)}
@@ -215,10 +216,9 @@ export default function App() {
                     setShowAdd(true)
                 }}
                 onAddFirstPerson={() => {
-    console.log('App Add First Person clicked')
-    setSelectedId(null)
-    setShowAdd(true)
-}}
+                    setSelectedId(null)
+                    setShowAdd(true)
+                }}
                 onCloseSidebar={() => setSelectedId(null)}
             />
 
@@ -243,7 +243,6 @@ export default function App() {
             )}
 
             {/* Create Tree popup */}
-            
             {showCreateTree && (
                 <CreateTreePopup
                     treeName={newTreeName}
