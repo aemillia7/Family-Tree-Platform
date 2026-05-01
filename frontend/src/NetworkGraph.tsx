@@ -53,6 +53,7 @@ interface NetworkGraphProps {
     nodes: NetworkNode[];
     edges: NetworkEdge[];
     selectedId: string | null;
+    focusNodeId?: string | null;
     isLoading?: boolean;
     onNodeSelect: (id: string | null) => void;
     onPlusClick: (id: string) => void;
@@ -60,19 +61,18 @@ interface NetworkGraphProps {
 }
 
 export default function NetworkGraph({
-    nodes, edges, selectedId, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson
+    nodes, edges, selectedId, focusNodeId, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson
 }: NetworkGraphProps) {
     const [hoveredFamId, setHoveredFamId] = useState<string | null>(null);
-    const [lockedFamId,  setLockedFamId]  = useState<string | null>(null); // Clicked-to-lock family
+    const [lockedFamId,  setLockedFamId]  = useState<string | null>(null);
     const [view, setView] = useState({
         pan: { x: 0, y: 0 },
         scale: 0.8,
-});
+    });
     const [dragging, setDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
     const containerRef = useRef<HTMLDivElement>(null);
 
-    // Calculate approximate bounding box to center the graph on load
     const boundingBox = useMemo(() => {
         if (nodes.length === 0) return { minX: 0, maxX: 0, width: 800 };
         const xs = nodes.map(n => n.x ?? 0);
@@ -95,10 +95,37 @@ export default function NetworkGraph({
                 y: 60,
             },
         });
-}, [nodes.length]);
+    }, [nodes.length]);
 
+    const prevFocusRef = useRef<string | null>(null)
+
+    useEffect(() => {
+        if (!focusNodeId || focusNodeId === prevFocusRef.current || !containerRef.current) return;
+
+        const node = nodes.find(n => n.id === focusNodeId);
+        if (node == null || node.x == null || node.y == null) return;
+
+        prevFocusRef.current = focusNodeId;
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if (!containerRef.current) return;
+                const rect = containerRef.current.getBoundingClientRect();
+                const TARGET_SCALE = 1.2;
+
+                setView({
+                    scale: TARGET_SCALE,
+                    pan: {
+                        x: rect.width  / 2 - node.x * TARGET_SCALE,
+                        y: rect.height / 2 - node.y * TARGET_SCALE,
+                    },
+                });
+            });
+        });
+    }, [focusNodeId, nodes]);
 
     const onWheel = useCallback((e: WheelEvent) => {
+        prevFocusRef.current = null;
         e.preventDefault();
         if (!containerRef.current) return;
 
@@ -134,6 +161,7 @@ export default function NetworkGraph({
     }, [onWheel]);
 
     const onMouseDown = (e: React.MouseEvent) => {
+        prevFocusRef.current = null;
         if ((e.target as HTMLElement).closest('.nc')) return; 
         setDragging(true);
         setDragStart({ x: e.clientX - view.pan.x, y: e.clientY - view.pan.y });
@@ -141,13 +169,12 @@ export default function NetworkGraph({
     const onMouseMove = (e: React.MouseEvent) => {
         if (!dragging) return;
         setView(prev => ({
-        ...prev,
-        pan: {
-            x: e.clientX - dragStart.x,
-            y: e.clientY - dragStart.y,
-        },
-    }));
-
+            ...prev,
+            pan: {
+                x: e.clientX - dragStart.x,
+                y: e.clientY - dragStart.y,
+            },
+        }));
     };
     const onMouseUp = () => setDragging(false);
 
@@ -456,25 +483,25 @@ export default function NetworkGraph({
                     <div style={{ fontSize: 50 }}>🌱</div>
                     <div style={{ fontSize: 20, fontFamily: 'Georgia, serif', marginBottom: 16 }}>Your tree is empty</div>
                     <button
-                    onMouseDown={e => e.stopPropagation()}
-                    onClick={e => {
-                    e.stopPropagation()
-                    console.log('NetworkGraph Add First Person clicked')
-                    onAddFirstPerson?.()
-                }}
-                style={{
-                    padding: '10px 20px',
-                    fontSize: 14,
-                    fontFamily: 'Georgia, serif',
-                    backgroundColor: C.brown,
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: 8,
-                    cursor: 'pointer'
-                }}
-            >
-                Add First Person
-            </button>
+                        onMouseDown={e => e.stopPropagation()}
+                        onClick={e => {
+                            e.stopPropagation()
+                            console.log('NetworkGraph Add First Person clicked')
+                            onAddFirstPerson?.()
+                        }}
+                        style={{
+                            padding: '10px 20px',
+                            fontSize: 14,
+                            fontFamily: 'Georgia, serif',
+                            backgroundColor: C.brown,
+                            color: '#fff',
+                            border: 'none',
+                            borderRadius: 8,
+                            cursor: 'pointer'
+                        }}
+                    >
+                        Add First Person
+                    </button>
                 </div>
             ) : (
                 <svg 

@@ -21,11 +21,27 @@ export default function SearchBar({ nodes, onSelect }: Props) {
 
         const q = searchQuery.toLowerCase()
 
-        setSearchResults(
-            nodes
-                .filter(n => n.label.toLowerCase().includes(q))
-                .slice(0, 8)
-        )
+        const results = nodes.filter(n => {
+            const parts = n.label.toLowerCase().split(' ')
+            return parts.some(part => part.startsWith(q)) || n.label.toLowerCase().includes(q)
+        })
+
+        results.sort((a, b) => {
+            const aParts = a.label.toLowerCase().split(' ')
+            const bParts = b.label.toLowerCase().split(' ')
+            const aFirstStarts = aParts[0].startsWith(q)
+            const bFirstStarts = bParts[0].startsWith(q)
+            const aLastStarts = aParts[aParts.length - 1].startsWith(q)
+            const bLastStarts = bParts[bParts.length - 1].startsWith(q)
+
+            if (aFirstStarts && !bFirstStarts) return -1
+            if (!aFirstStarts && bFirstStarts) return 1
+            if (aLastStarts && !bLastStarts) return -1
+            if (!aLastStarts && bLastStarts) return 1
+            return 0
+        })
+
+        setSearchResults(results.slice(0, 8))
     }, [searchQuery, nodes])
 
     // Closes the dropdown when the user clicks outside the search area.
