@@ -64,8 +64,10 @@ export default function NetworkGraph({
 }: NetworkGraphProps) {
     const [hoveredFamId, setHoveredFamId] = useState<string | null>(null);
     const [lockedFamId,  setLockedFamId]  = useState<string | null>(null); // Clicked-to-lock family
-    const [pan, setPan] = useState({ x: 0, y: 0 });
-    const [scale, setScale] = useState(0.8);
+    const [view, setView] = useState({
+        pan: { x: 0, y: 0 },
+        scale: 0.8,
+});
     const [dragging, setDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
     const containerRef = useRef<HTMLDivElement>(null);
@@ -81,27 +83,46 @@ export default function NetworkGraph({
 
     useEffect(() => {
         if (nodes.length === 0 || !containerRef.current) return;
+
         const rect = containerRef.current.getBoundingClientRect();
-        // Center horizontally based on the bounding box width, with some top padding
+        const initialScale = 0.8;
         const treeCenterX = boundingBox.minX + boundingBox.width / 2;
-        setPan({ x: rect.width / 2 - treeCenterX * scale, y: 60 });
-    }, [nodes.length, boundingBox, scale]);
+
+        setView({
+            scale: initialScale,
+            pan: {
+                x: rect.width / 2 - treeCenterX * initialScale,
+                y: 60,
+            },
+        });
+}, [nodes.length]);
+
 
     const onWheel = useCallback((e: WheelEvent) => {
         e.preventDefault();
         if (!containerRef.current) return;
+
         const rect = containerRef.current.getBoundingClientRect();
+
         const mouseX = e.clientX - rect.left;
         const mouseY = e.clientY - rect.top;
-        const factor = e.deltaY > 0 ? 0.85 : 1.15;
-        
-        setScale(prev => {
-            const next = Math.min(2.5, Math.max(0.1, prev * factor));
-            setPan(p => ({
-                x: mouseX - (mouseX - p.x) * (next / prev),
-                y: mouseY - (mouseY - p.y) * (next / prev),
-            }));
-            return next;
+
+        const factor = e.deltaY > 0 ? 0.9 : 1.1;
+
+        setView(prev => {
+            const oldScale = prev.scale;
+            const newScale = Math.min(2.5, Math.max(0.1, oldScale * factor));
+
+            const worldX = (mouseX - prev.pan.x) / oldScale;
+            const worldY = (mouseY - prev.pan.y) / oldScale;
+
+            return {
+                scale: newScale,
+                pan: {
+                    x: mouseX - worldX * newScale,
+                    y: mouseY - worldY * newScale,
+                },
+            };
         });
     }, []);
 
@@ -115,11 +136,18 @@ export default function NetworkGraph({
     const onMouseDown = (e: React.MouseEvent) => {
         if ((e.target as HTMLElement).closest('.nc')) return; 
         setDragging(true);
-        setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+        setDragStart({ x: e.clientX - view.pan.x, y: e.clientY - view.pan.y });
     };
     const onMouseMove = (e: React.MouseEvent) => {
         if (!dragging) return;
-        setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+        setView(prev => ({
+        ...prev,
+        pan: {
+            x: e.clientX - dragStart.x,
+            y: e.clientY - dragStart.y,
+        },
+    }));
+
     };
     const onMouseUp = () => setDragging(false);
 
@@ -454,7 +482,7 @@ export default function NetworkGraph({
                     overflow="visible"
                     onMouseLeave={() => setHoveredFamId(null)}
                 >
-                    <g transform={`translate(${pan.x},${pan.y}) scale(${scale})`}>
+                    <g transform={`translate(${view.pan.x},${view.pan.y}) scale(${view.scale})`}>
                         {/* Render edges first (behind) and then nodes (front) */}
                         {renderEdges()}
                         {renderNodes()}
