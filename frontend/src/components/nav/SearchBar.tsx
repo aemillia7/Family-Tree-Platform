@@ -21,9 +21,12 @@ export default function SearchBar({ nodes, onSelect }: Props) {
 
         const q = searchQuery.toLowerCase()
 
-        const results = nodes.filter(n => {
-            const parts = n.label.toLowerCase().split(' ')
-            return parts.some(part => part.startsWith(q)) || n.label.toLowerCase().includes(q)
+        const results = nodes
+        .filter(n => n.label.trim().toLowerCase() !== '__unknown__')
+        .filter(n => {
+            const label = n.label.toLowerCase()
+            const parts = label.split(' ')
+            return parts.some(part => part.startsWith(q)) || label.includes(q)
         })
 
         results.sort((a, b) => {
