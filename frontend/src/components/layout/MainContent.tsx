@@ -42,31 +42,31 @@ export default function MainContent({
     onEdgeClick,
 }: Props) {
     return (
-        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-            {selectedNode && !showAdd && !showEdit && (
-                <PersonSidebar
-                    key={selectedNode.id}
-                    node={selectedNode}
-                    onClose={onCloseSidebar}
-                    onAddMember={onAddMember}
-                    onEdit={onEditPerson}
-                    onDelete={onDeletePerson}
-                    onAnonymise={onAnonymisePerson}
-                />
-            )}
+    <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        <NetworkGraph
+            nodes={networkData.nodes}
+            edges={networkData.edges}
+            selectedId={selectedId}
+            focusNodeId={focusNodeId}
+            fitTreeSignal={fitTreeSignal}
+            isLoading={isLoading}
+            onNodeSelect={onSelectPerson}
+            onPlusClick={onPlusClick}
+            onAddFirstPerson={onAddFirstPerson}
+            onEdgeClick={onEdgeClick}
+        />
 
-            <NetworkGraph
-                nodes={networkData.nodes}
-                edges={networkData.edges}
-                selectedId={selectedId}
-                focusNodeId={focusNodeId}
-                fitTreeSignal={fitTreeSignal}
-                isLoading={isLoading}
-                onNodeSelect={onSelectPerson}
-                onPlusClick={onPlusClick}
-                onAddFirstPerson={onAddFirstPerson}
-                onEdgeClick={onEdgeClick}
+        {selectedNode && !showAdd && !showEdit && (
+            <PersonSidebar
+                key={selectedNode.id}
+                node={selectedNode}
+                onClose={onCloseSidebar}
+                onAddMember={onAddMember}
+                onEdit={onEditPerson}
+                onDelete={onDeletePerson}
+                onAnonymise={onAnonymisePerson}
             />
-        </div>
-    )
+        )}
+    </div>
+)
 }

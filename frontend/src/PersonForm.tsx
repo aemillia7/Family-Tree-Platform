@@ -537,8 +537,8 @@ export function PersonSidebar({ node, onClose, onAddMember, onEdit, onDelete, on
         <div style={{
             width: 310, background: C.sidebarBg, flexShrink: 0,
             display: 'flex', flexDirection: 'column',
-            borderRight: `2px solid ${C.sidebarBorder}`,
-            boxShadow: '4px 0 20px rgba(0,0,0,0.10)',
+            borderLeft: `2px solid ${C.sidebarBorder}`,
+            boxShadow: '-4px 0 20px rgba(0,0,0,0.10)',
             overflowY: 'auto', zIndex: 10,
         }}>
             {/* Gold top strip, gray for unknown nodes */}

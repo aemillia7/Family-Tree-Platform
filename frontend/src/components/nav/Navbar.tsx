@@ -4,6 +4,7 @@ import SearchBar from './SearchBar'
 import UserMenu from './UserMenu'
 import { useState } from 'react'
 import InviteUserPopup from '../popups/InviteUserPopup'
+import ActionsSidebar from './ActionsSidebar'
 
 type Props = {
     treeLogo: string
@@ -43,6 +44,7 @@ export default function Navbar({
     onTreeClick,
 }: Props) {
     const [inviteOpen, setInviteOpen] = useState(false)
+    const [actionsOpen, setActionsOpen] = useState(false)
 
     const activeWorkspace = workspaces.find(ws =>
         ws.branches.some(b => b.id === activeBranchId)
@@ -63,6 +65,23 @@ export default function Navbar({
             zIndex: 20,
         }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginRight: 20 }}>
+                
+            <button
+                onClick={() => setActionsOpen(true)}
+                style={{
+                    background: 'transparent',
+                    border: `1px solid ${C.navMuted}`,
+                    borderRadius: 4,
+                    color: C.navMuted,
+                    fontSize: 18,
+                    padding: '2px 9px',
+                    cursor: 'pointer',
+                    fontFamily: 'Georgia, serif',
+                }}
+            >
+                ☰
+            </button>
+                
                 <div style={{
                     width: 40,
                     height: 40,
@@ -127,75 +146,6 @@ export default function Navbar({
                             ))
                         )}
                     </select>
-
-                    <button
-                        onClick={onCreateBranchClick}
-                        disabled={workspaces.length === 0}
-                        style={{
-                            background: 'transparent',
-                            border: `1px solid ${C.navMuted}`,
-                            borderRadius: 4,
-                            color: C.navMuted,
-                            fontSize: 12,
-                            padding: '4px 8px',
-                            cursor: workspaces.length === 0 ? 'not-allowed' : 'pointer',
-                            fontFamily: 'Georgia, serif',
-                        }}
-                    >
-                        + Branch
-                    </button>
-
-                    <button
-                        onClick={() => setInviteOpen(true)}
-                        disabled={!activeWorkspace}
-                        style={{
-                            background: 'transparent',
-                            border: `1px solid ${C.navMuted}`,
-                            borderRadius: 4,
-                            color: C.navMuted,
-                            fontSize: 12,
-                            padding: '4px 8px',
-                            cursor: !activeWorkspace ? 'not-allowed' : 'pointer',
-                            fontFamily: 'Georgia, serif',
-                        }}
-                    >
-                        + Invite
-                    </button>
-
-
-                    <button
-                        onClick={onMergeClick}
-                        disabled={workspaces.length === 0 || !activeBranchId}
-                        style={{
-                            background: 'transparent',
-                            border: `1px solid ${C.navMuted}`,
-                            borderRadius: 4,
-                            color: C.navMuted,
-                            fontSize: 12,
-                            padding: '4px 8px',
-                            cursor: (workspaces.length === 0 || !activeBranchId) ? 'not-allowed' : 'pointer',
-                            fontFamily: 'Georgia, serif',
-                        }}
-                    >
-                        ⇌ Merge
-                    </button>
-
-                    <button
-                        onClick={onUndo}
-                        disabled={isLoading || !activeBranchId}
-                        style={{
-                            background: 'transparent',
-                            border: `1px solid ${C.navMuted}`,
-                            borderRadius: 4,
-                            color: C.navMuted,
-                            fontSize: 12,
-                            padding: '4px 8px',
-                            cursor: (isLoading || !activeBranchId) ? 'not-allowed' : 'pointer',
-                            fontFamily: 'Georgia, serif',
-                        }}
-                    >
-                        ⟲ Undo
-                    </button>
                 </div>
             </div>
 
@@ -221,24 +171,6 @@ export default function Navbar({
                     nodes={nodes}
                     onSelect={onSearchSelect}
                 />
-
-                <button
-                    onClick={onCreateTreeClick}
-                    style={{
-                        background: C.goldDark,
-                        border: 'none',
-                        borderRadius: 20,
-                        color: '#fff',
-                        fontSize: 12,
-                        cursor: 'pointer',
-                        padding: '6px 12px',
-                        fontFamily: 'Georgia, serif',
-                        fontWeight: 'bold',
-                    }}
-                >
-                    + New Tree
-                </button>
-
                     <UserMenu
                     username={authUsername}
                     email={authEmail}
@@ -246,6 +178,20 @@ export default function Navbar({
                 />
             </div>
         </div>
+
+            <ActionsSidebar
+                open={actionsOpen}
+                onClose={() => setActionsOpen(false)}
+                onCreateTree={onCreateTreeClick}
+                onCreateBranch={onCreateBranchClick}
+                onInvite={() => setInviteOpen(true)}
+                onMerge={onMergeClick}
+                onUndo={onUndo}
+                createBranchDisabled={workspaces.length === 0}
+                inviteDisabled={!activeWorkspace}
+                mergeDisabled={workspaces.length === 0 || !activeBranchId}
+                undoDisabled={isLoading || !activeBranchId}
+            />
 
         {activeWorkspace && (
             <InviteUserPopup
