@@ -15,7 +15,7 @@ import { useNetwork } from './hooks/useNetwork'
 import { useWorkspace } from './hooks/useWorkspace'
 
 export default function App() {
-    const [showSplash,       setShowSplash]       = useState(true)
+    const [showSplash, setShowSplash] = useState(() => !sessionStorage.getItem('authToken'))
     const [selectedId,       setSelectedId]       = useState<string | null>(null)
     const [showAdd,          setShowAdd]          = useState(false)
     const [showEdit,         setShowEdit]         = useState(false)
