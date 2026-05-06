@@ -1,5 +1,5 @@
 // NetworkGraph.tsx
-import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useCallback, useState} from 'react';
 import type { NetworkNode, NetworkEdge } from './api';
 import { isUnknown } from './api';
 import graphBg from './assets/graph_bg.png';
@@ -78,14 +78,6 @@ export default function NetworkGraph({
     const [dragging, setDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
     const containerRef = useRef<HTMLDivElement>(null);
-
-    const boundingBox = useMemo(() => {
-        if (nodes.length === 0) return { minX: 0, maxX: 0, width: 800 };
-        const xs = nodes.map(n => n.x ?? 0);
-        const minX = Math.min(...xs);
-        const maxX = Math.max(...xs);
-        return { minX, maxX, width: maxX - minX + NODE_W };
-    }, [nodes]);
 
     const animateView = useCallback((targetView: { pan: { x: number; y: number }; scale: number }) => {
     const startView = viewRef.current
