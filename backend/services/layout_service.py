@@ -87,20 +87,30 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
 
         # Connect Partner 1 to family anchor
         G.add_edge(p1_id, fam_id, style="invis", weight="10")
-        added_edges_info.append({"source": p1_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id})
-
+        added_edges_info.append({
+            "source": p1_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id,
+            "metadata": get_val(fam, 'json_data', {}) 
+        })
         # Connect Partner 2 to family anchor (if exists)
         if p2_id and p2_id != "None":
             G.add_edge(p2_id, fam_id, style="invis", weight="10")
-            added_edges_info.append({"source": p2_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id})
-
+            added_edges_info.append({
+                "source": p2_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id,
+                "metadata": get_val(fam, 'json_data', {}) 
+            })
     # Add child links
     for cl in child_links:
         fam_id = str(get_val(cl, 'family_id', get_val(cl, 'fam_id')))
         child_id = str(get_val(cl, 'child_person_id', get_val(cl, 'child_id')))
 
         G.add_edge(fam_id, child_id, weight="5")
-        added_edges_info.append({"source": fam_id, "target": child_id, "type": "CHILD_OF", "fam_id": fam_id})
+        added_edges_info.append({
+            "source": fam_id, "target": child_id, "type": "CHILD_OF", "fam_id": fam_id,
+            "metadata": {
+                "relationship_type": get_val(cl, 'relationship_type', 'Biological'),
+                "link_id": str(get_val(cl, 'entity_id', get_val(cl, 'id')))
+            }
+        })
 
     # Execute graph layout using Dot
     G.layout(prog="dot")
@@ -162,7 +172,8 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
             target=tgt,
             type=e_info["type"],
             points=points,
-            fam_id=e_info["fam_id"] 
+            fam_id=e_info["fam_id"],
+            metadata=e_info.get("metadata", {})
         ))
         
     return network_nodes, network_edges

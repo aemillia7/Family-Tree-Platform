@@ -1,6 +1,6 @@
 import NetworkGraph from '../../NetworkGraph'
 import { PersonSidebar } from '../../PersonForm'
-import type { NetworkData, NetworkNode } from '../../api'
+import type { NetworkData, NetworkNode, NetworkEdge } from '../../api'
 
 type Props = {
     networkData: NetworkData
@@ -19,6 +19,7 @@ type Props = {
     onPlusClick: (id: string) => void
     onAddFirstPerson: () => void
     onCloseSidebar: () => void
+    onEdgeClick?: (edge: NetworkEdge) => void
 }
 
 export default function MainContent({
@@ -38,6 +39,7 @@ export default function MainContent({
     onPlusClick,
     onAddFirstPerson,
     onCloseSidebar,
+    onEdgeClick,
 }: Props) {
     return (
         <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
@@ -63,6 +65,7 @@ export default function MainContent({
                 onNodeSelect={onSelectPerson}
                 onPlusClick={onPlusClick}
                 onAddFirstPerson={onAddFirstPerson}
+                onEdgeClick={onEdgeClick}
             />
         </div>
     )

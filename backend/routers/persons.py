@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 import crud
 from database import get_db
-from schema import PersonCreate, RelativeCreate, PersonUpdate
-from models import User
+from schema import PersonCreate, RelativeCreate, PersonUpdate, FamilyUpdate, ChildLinkUpdate
+from models import User, Family, FamilyChildLink
 from security import get_current_user
 import logging
 from services import relatives_service
@@ -13,6 +13,7 @@ import uuid
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/persons", tags=["persons"])
+
 
 @router.post("/")
 def create_person(

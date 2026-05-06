@@ -1,4 +1,4 @@
-from models import User, Tree, Branch, TreePermission, Person
+from models import User, Tree, Branch, TreePermission, Person, Family, FamilyChildLink
 import uuid
 from datetime import datetime, timezone
 
@@ -532,3 +532,97 @@ def test_undo_last_change_empty_history(client, db_session):
     # 3. Assert: The endpoint should safely return a 400 Bad Request
     assert res.status_code == 400
     assert "No valid transaction history" in res.json()["detail"]
+
+
+def test_update_family_metadata_api(client, db_session):
+    """
+    Verify PATCH /api/families/{family_id} updates relationship metadata 
+    and returns the new record while respecting branch permissions.
+    """
+    # 1. Auth & Workspace Setup
+    user_payload = {"username": "rel_edit", "email": "rel_edit@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, user_payload)
+    user = db_session.query(User).filter(User.email == "rel_edit@example.com").first()
+
+    tree = Tree(name="Relationship Metadata Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    perm = TreePermission(user_id=user.id, tree_id=tree.id, role="OWNER")
+    branch = Branch(name="main", tree_id=tree.id, owner_id=user.id)
+    db_session.add_all([perm, branch])
+    db_session.commit()
+
+    # 2. Inject initial Data (Partners and Family)
+    p1 = Person(branch_id=branch.id, given_name="John", surname="Doe")
+    p2 = Person(branch_id=branch.id, given_name="Jane", surname="Doe")
+    db_session.add_all([p1, p2])
+    db_session.flush()
+
+    family = Family(
+        branch_id=branch.id,
+        partner1_id=p1.entity_id,
+        partner2_id=p2.entity_id,
+        json_data={"marriage_date": "1990", "marriage_place": "Old Town"}
+    )
+    db_session.add(family)
+    db_session.commit()
+
+    # 3. Act: Send the PATCH request
+    payload = {
+        "marriage_date": "1990-05-15",
+        "marriage_place": "New City"
+    }
+    res = client.patch(f"/api/families/{family.entity_id}", json=payload, headers=headers)
+
+    # 4. Assert
+    assert res.status_code == 200
+    data = res.json()
+    assert data["json_data"]["marriage_date"] == "1990-05-15"
+    assert data["json_data"]["marriage_place"] == "New City"
+
+
+def test_update_child_link_type_api(client, db_session):
+    """
+    Verify PATCH /api/links/{link_id} successfully updates the relationship type 
+    (e.g., Biological to Adopted) of a child link.
+    """
+    # 1. Auth & Workspace Setup
+    user_payload = {"username": "child_link", "email": "child_link@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, user_payload)
+    user = db_session.query(User).filter(User.email == "child_link@example.com").first()
+
+    tree = Tree(name="Child Link Update Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    perm = TreePermission(user_id=user.id, tree_id=tree.id, role="OWNER")
+    branch = Branch(name="main", tree_id=tree.id, owner_id=user.id)
+    db_session.add_all([perm, branch])
+    db_session.commit()
+
+    # 2. Inject initial Data (Family and Child Link)
+    family = Family(branch_id=branch.id, partner1_id=uuid.uuid4())
+    db_session.add(family)
+    db_session.flush()
+
+    child_id = uuid.uuid4()
+    link = FamilyChildLink(
+        branch_id=branch.id,
+        family_id=family.entity_id,
+        child_person_id=child_id,
+        relationship_type="Biological"
+    )
+    db_session.add(link)
+    db_session.commit()
+
+    # 3. Act: Send the PATCH request
+    payload = {
+        "relationship_type": "Adopted"
+    }
+    res = client.patch(f"/api/links/{link.entity_id}", json=payload, headers=headers)
+
+    # 4. Assert
+    assert res.status_code == 200
+    data = res.json()
+    assert data["relationship_type"] == "Adopted"

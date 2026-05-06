@@ -8,7 +8,7 @@ import {
     undoLastChange,
 } from '../api'
 
-import type { NetworkData } from '../api'
+import type { NetworkData, NetworkEdge } from '../api'
 
 const EMPTY_NETWORK: NetworkData = { nodes: [], edges: [] }
 
@@ -82,6 +82,33 @@ export function useNetwork(authToken: string | null, activeBranchId: string | nu
         await loadGraph()
     }
 
+    const editRelationship = async (edge: NetworkEdge, payload: any) => {
+        if (!authToken) throw new Error('Not authenticated');
+        let endpoint = '';
+        if (edge.type === 'MARRIED_TO') {
+            endpoint = `http://localhost:8000/api/families/${edge.fam_id}`;
+        } else if (edge.type === 'CHILD_OF') {
+            endpoint = `http://localhost:8000/api/links/${edge.metadata?.link_id}`;
+        } else {
+            throw new Error(`Unsupported edge type: ${edge.type}`);
+        }
+
+        const res = await fetch(endpoint, {
+            method: 'PATCH',
+            headers: {
+                'Authorization': `Bearer ${authToken}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.detail ?? 'Failed to update relationship');
+        }
+        await loadGraph();
+    };
+
     return {
         networkData,
         isNetworkLoading,
@@ -90,5 +117,6 @@ export function useNetwork(authToken: string | null, activeBranchId: string | nu
         deletePersonById,
         anonymisePersonById,
         undo,
+        editRelationship,
     }
 }

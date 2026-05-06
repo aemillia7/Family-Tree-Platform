@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import './App.css'
-import { AddMemberPopup, EditPersonPopup } from './PersonForm'
-import type { NetworkNode } from './api'
+import { AddMemberPopup, EditPersonPopup, EditRelationshipPopup } from './PersonForm'
+import type { NetworkNode, NetworkEdge } from './api'
 import LoginPage from './LoginPage'
 import treeLogo from './assets/tree_logo.png'
 import SplashPage from './components/landing/SplashPage'
@@ -17,8 +17,10 @@ import { useWorkspace } from './hooks/useWorkspace'
 export default function App() {
     const [showSplash, setShowSplash] = useState(() => !sessionStorage.getItem('authToken'))
     const [selectedId,       setSelectedId]       = useState<string | null>(null)
+    const [selectedEdge,     setSelectedEdge]     = useState<NetworkEdge | null>(null)
     const [showAdd,          setShowAdd]          = useState(false)
     const [showEdit,         setShowEdit]         = useState(false)
+    const [showEditRel,      setShowEditRel]      = useState(false)
     const [showCreateTree,   setShowCreateTree]   = useState(false)
     const [newTreeName,      setNewTreeName]      = useState('')
     const [showCreateBranch, setShowCreateBranch] = useState(false)
@@ -45,8 +47,10 @@ export default function App() {
     // ── Clear all data state, called on login and logout ───────────
     const clearAppState = () => {
         setSelectedId(null)
+        setSelectedEdge(null)
         setShowAdd(false)
         setShowEdit(false)
+        setShowEditRel(false)
     }
 
     const {
@@ -77,6 +81,7 @@ export default function App() {
         deletePersonById,
         anonymisePersonById,
         undo,
+        editRelationship,
     } = useNetwork(authToken, activeBranchId)
 
     const isLoading = isWorkspaceLoading || isNetworkLoading
@@ -229,6 +234,10 @@ export default function App() {
                     setShowAdd(true)
                 }}
                 onCloseSidebar={() => setSelectedId(null)}
+                onEdgeClick={edge => {
+                    setSelectedEdge(edge)
+                    setShowEditRel(true)
+                }}
             />
 
             {/* Add Member popup */}
@@ -248,6 +257,17 @@ export default function App() {
                     node={selectedNode}
                     onSubmit={handleEditPerson}
                     onClose={() => setShowEdit(false)}
+                />
+            )}
+
+            {/* Edit Relationship popup */}
+            {showEditRel && selectedEdge && (
+                <EditRelationshipPopup
+                    edge={selectedEdge}
+                    onSubmit={async (payload) => {
+                        await editRelationship(selectedEdge, payload)
+                    }}
+                    onClose={() => setShowEditRel(false)}
                 />
             )}
 

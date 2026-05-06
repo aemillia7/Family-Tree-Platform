@@ -2,13 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
+import uuid
 
 from database import get_db
-from schema import TreeRead, BranchRead, WorkspaceRead, TreeCreate, BranchCreate, PermissionCreate
+from schema import TreeRead, BranchRead, WorkspaceRead, TreeCreate, BranchCreate, PermissionCreate, FamilyUpdate, ChildLinkUpdate
 import crud
 from crud import create_tree, create_branch
 from security import get_current_user
-from models import User
+from models import User, Family, FamilyChildLink
 from dependencies import verify_branch_permission
 import logging
 
@@ -18,6 +19,67 @@ router = APIRouter(
     prefix="/api",
     tags=["workspace"]
 )
+
+@router.patch("/families/{family_id}", status_code=status.HTTP_200_OK)
+def update_family_metadata(
+    family_id: str,
+    family_data: FamilyUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Updates the metadata (e.g. marriage date/place) of an existing family/marriage.
+    """
+    # 1. Fetch the existing record to check permissions and get the branch_id
+    family = db.query(Family).filter(Family.entity_id == family_id, Family.is_active == True).first()
+    if not family:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active family record not found.")
+
+    # 2. Verify user has permission to edit this branch (RBAC)
+    verify_branch_permission(db, str(family.branch_id), current_user)
+
+    tx_id = uuid.uuid4()
+
+    # 3. Execute SCD2 update
+    try:
+        updated_family = crud.update_family(db, family_id, family_data, transaction_id=tx_id)
+        return {"status": "success", "json_data": updated_family.json_data}
+    except Exception as e:
+        logger.error(f"Failed to update family (id={family_id}): {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update family metadata.")
+
+
+@router.patch("/links/{link_id}", status_code=status.HTTP_200_OK)
+def update_child_link_type(
+    link_id: str,
+    link_data: ChildLinkUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Updates the relationship type (e.g. Biological to Adopted) of a child link.
+    """
+    # 1. Fetch the existing record to check permissions and get the branch_id
+    link = db.query(FamilyChildLink).filter(FamilyChildLink.entity_id == link_id, FamilyChildLink.is_active == True).first()
+    if not link:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active child link record not found.")
+
+    # 2. Verify user has permission to edit this branch (RBAC)
+    verify_branch_permission(db, str(link.branch_id), current_user)
+
+    tx_id = uuid.uuid4()
+
+    # 3. Execute SCD2 update
+    try:
+        updated_link = crud.update_family_child_link(db, link_id, link_data, transaction_id=tx_id)
+        return {"status": "success", "relationship_type": updated_link.relationship_type}
+    except Exception as e:
+        logger.error(f"Failed to update child link (id={link_id}): {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update relationship type.")
+
+
 
 @router.get("/trees", response_model=List[TreeRead])
 def list_user_trees(

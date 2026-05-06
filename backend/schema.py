@@ -41,6 +41,7 @@ class NetworkEdge(BaseModel):
     type: str
     points: Optional[List[dict]] = None
     fam_id: Optional[str] = None
+    metadata: Optional[dict] = None
 
 class NetworkResponse(BaseModel):
     nodes: List[NetworkNode]
@@ -190,3 +191,15 @@ class PermissionCreate(BaseModel):
     """
     email: EmailStr
     role: Literal['EDITOR', 'VIEWER']
+
+class FamilyUpdate(BaseModel):
+    marriage_date: Optional[str] = None
+    marriage_place: Optional[str] = None
+
+    @field_validator('marriage_date')
+    @classmethod
+    def check_dates(cls, v):
+        return validate_fuzzy_date_format(v)
+
+class ChildLinkUpdate(BaseModel):
+    relationship_type: Literal['Biological', 'Adopted', 'Stepchild', 'Foster']

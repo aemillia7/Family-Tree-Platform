@@ -59,10 +59,11 @@ interface NetworkGraphProps {
     onNodeSelect: (id: string | null) => void;
     onPlusClick: (id: string) => void;
     onAddFirstPerson?: () => void;
+    onEdgeClick?: (edge: NetworkEdge) => void;
 }
 
 export default function NetworkGraph({
-    nodes, edges, selectedId, focusNodeId, fitTreeSignal, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson
+    nodes, edges, selectedId, focusNodeId, fitTreeSignal, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson, onEdgeClick
     }: NetworkGraphProps) {
     const [hoveredFamId, setHoveredFamId] = useState<string | null>(null);
     const [lockedFamId,  setLockedFamId]  = useState<string | null>(null);
@@ -172,8 +173,8 @@ export default function NetworkGraph({
                 setView({
                     scale: TARGET_SCALE,
                     pan: {
-                        x: rect.width  / 2 - nodeX * TARGET_SCALE,
-                        y: rect.height / 2 - nodeY * TARGET_SCALE,
+                        x: rect.width  / 2 - (node.x ?? 0) * TARGET_SCALE,
+                        y: rect.height / 2 - (node.y ?? 0) * TARGET_SCALE,
                     },
                 });
             });
@@ -336,6 +337,10 @@ export default function NetworkGraph({
                     onMouseLeave={() => setHoveredFamId(null)}
                     onClick={(e) => {
                         e.stopPropagation();
+                        if (onEdgeClick) {
+                            onEdgeClick(edge);
+                            return;
+                        }
                         if (!edge.fam_id) return;
                         // Toggle lock: clicking same family unlocks, clicking another locks it
                         setLockedFamId(prev => prev === edge.fam_id ? null : (edge.fam_id ?? null))
@@ -348,6 +353,8 @@ export default function NetworkGraph({
                         <path d={pathData} stroke="#f5e9cc" strokeWidth={strokeWidth + 4} fill="none" strokeLinejoin="round" strokeLinecap="round" />
                     )}
                     <path d={pathData} stroke={strokeColor} strokeWidth={strokeWidth} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                    {/* Unsichtbare, breitere "Hitbox", die das Klicken auf Kanten drastisch erleichtert */}
+                    <path d={pathData} stroke="transparent" strokeWidth={24} fill="none" strokeLinejoin="round" strokeLinecap="round" />
                 </g>
             );
 
