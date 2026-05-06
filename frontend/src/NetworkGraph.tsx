@@ -153,18 +153,10 @@ export default function NetworkGraph({
         if (nodes.length === 0 || !containerRef.current) return
         if (fitTreeSignal) return
 
-        const rect = containerRef.current.getBoundingClientRect()
-        const initialScale = 0.8
-        const treeCenterX = boundingBox.minX + boundingBox.width / 2
-
-        setView({
-            scale: initialScale,
-            pan: {
-                x: rect.width / 2 - treeCenterX * initialScale,
-                y: 60,
-            },
+            requestAnimationFrame(() => {
+            fitWholeTree()
         })
-    }, [nodes.length, boundingBox, fitTreeSignal])
+    }, [nodes.length, fitTreeSignal, fitWholeTree])
 
     const prevFocusRef = useRef<string | null>(null)
 
@@ -173,6 +165,9 @@ export default function NetworkGraph({
 
         const node = nodes.find(n => n.id === focusNodeId);
         if (node == null || node.x == null || node.y == null) return;
+
+            const nodeX = node.x;
+            const nodeY = node.y;
 
         prevFocusRef.current = focusNodeId;
 
@@ -185,8 +180,8 @@ export default function NetworkGraph({
                 setView({
                     scale: TARGET_SCALE,
                     pan: {
-                        x: rect.width  / 2 - node.x * TARGET_SCALE,
-                        y: rect.height / 2 - node.y * TARGET_SCALE,
+                        x: rect.width  / 2 - nodeX * TARGET_SCALE,
+                        y: rect.height / 2 - nodeY * TARGET_SCALE,
                     },
                 });
             });
