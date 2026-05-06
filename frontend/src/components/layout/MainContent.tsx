@@ -9,6 +9,7 @@ type Props = {
     showAdd: boolean
     showEdit: boolean
     isLoading: boolean
+    fitTreeSignal: number
     focusNodeId?: string | null
     onSelectPerson: (id: string | null) => void
     onAddMember: () => void
@@ -28,6 +29,7 @@ export default function MainContent({
     showEdit,
     isLoading,
     focusNodeId,
+    fitTreeSignal,
     onSelectPerson,
     onAddMember,
     onEditPerson,
@@ -56,6 +58,7 @@ export default function MainContent({
                 edges={networkData.edges}
                 selectedId={selectedId}
                 focusNodeId={focusNodeId}
+                fitTreeSignal={fitTreeSignal}
                 isLoading={isLoading}
                 onNodeSelect={onSelectPerson}
                 onPlusClick={onPlusClick}

@@ -54,6 +54,7 @@ interface NetworkGraphProps {
     edges: NetworkEdge[];
     selectedId: string | null;
     focusNodeId?: string | null;
+    fitTreeSignal?: number;
     isLoading?: boolean;
     onNodeSelect: (id: string | null) => void;
     onPlusClick: (id: string) => void;
@@ -61,14 +62,19 @@ interface NetworkGraphProps {
 }
 
 export default function NetworkGraph({
-    nodes, edges, selectedId, focusNodeId, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson
-}: NetworkGraphProps) {
+    nodes, edges, selectedId, focusNodeId, fitTreeSignal, isLoading, onNodeSelect, onPlusClick, onAddFirstPerson
+    }: NetworkGraphProps) {
     const [hoveredFamId, setHoveredFamId] = useState<string | null>(null);
     const [lockedFamId,  setLockedFamId]  = useState<string | null>(null);
     const [view, setView] = useState({
         pan: { x: 0, y: 0 },
         scale: 0.8,
     });
+    const viewRef = useRef(view)
+
+    useEffect(() => {
+        viewRef.current = view
+    }, [view])
     const [dragging, setDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
     const containerRef = useRef<HTMLDivElement>(null);
@@ -81,12 +87,75 @@ export default function NetworkGraph({
         return { minX, maxX, width: maxX - minX + NODE_W };
     }, [nodes]);
 
-    useEffect(() => {
-        if (nodes.length === 0 || !containerRef.current) return;
+    const animateView = useCallback((targetView: { pan: { x: number; y: number }; scale: number }) => {
+    const startView = viewRef.current
+    const duration = 600
+    const startTime = performance.now()
 
-        const rect = containerRef.current.getBoundingClientRect();
-        const initialScale = 0.8;
-        const treeCenterX = boundingBox.minX + boundingBox.width / 2;
+    const animate = (now: number) => {
+        const progress = Math.min((now - startTime) / duration, 1)
+        const eased = progress < 0.5
+            ? 4 * progress * progress * progress
+            : 1 - Math.pow(-2 * progress + 2, 3) / 2
+
+            setView({
+                scale: startView.scale + (targetView.scale - startView.scale) * eased,
+                pan: {
+                    x: startView.pan.x + (targetView.pan.x - startView.pan.x) * eased,
+                    y: startView.pan.y + (targetView.pan.y - startView.pan.y) * eased,
+                },
+            })
+
+            if (progress < 1) requestAnimationFrame(animate)
+        }
+
+        requestAnimationFrame(animate)
+    }, [])
+
+    const fitWholeTree = useCallback(() => {
+        if (nodes.length === 0 || !containerRef.current) return
+
+    const rect = containerRef.current.getBoundingClientRect()
+
+    const xs = nodes.map(n => n.x ?? 0)
+    const ys = nodes.map(n => n.y ?? 0)
+
+    const minX = Math.min(...xs) - NODE_W / 2
+    const maxX = Math.max(...xs) + NODE_W / 2
+    const minY = Math.min(...ys) - NODE_H / 2
+    const maxY = Math.max(...ys) + NODE_H / 2
+
+    const treeWidth = maxX - minX
+    const treeHeight = maxY - minY
+
+    const scaleX = rect.width / treeWidth
+    const scaleY = rect.height / treeHeight
+    const newScale = Math.min(scaleX, scaleY, 1) * 0.85
+
+    animateView({
+        scale: newScale,
+        pan: {
+            x: rect.width / 2 - ((minX + treeWidth / 2) * newScale),
+            y: rect.height / 2 - ((minY + treeHeight / 2) * newScale),
+        },
+    })
+    }, [nodes, animateView])
+
+    useEffect(() => {
+        if (!fitTreeSignal) return
+
+        requestAnimationFrame(() => {
+            fitWholeTree()
+        })
+    }, [fitTreeSignal, fitWholeTree])
+
+    useEffect(() => {
+        if (nodes.length === 0 || !containerRef.current) return
+        if (fitTreeSignal) return
+
+        const rect = containerRef.current.getBoundingClientRect()
+        const initialScale = 0.8
+        const treeCenterX = boundingBox.minX + boundingBox.width / 2
 
         setView({
             scale: initialScale,
@@ -94,8 +163,8 @@ export default function NetworkGraph({
                 x: rect.width / 2 - treeCenterX * initialScale,
                 y: 60,
             },
-        });
-    }, [nodes.length]);
+        })
+    }, [nodes.length, boundingBox, fitTreeSignal])
 
     const prevFocusRef = useRef<string | null>(null)
 

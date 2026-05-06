@@ -26,6 +26,10 @@ export default function App() {
     const [branchType,       setBranchType]       = useState<'empty' | 'copy'>('copy')
     const [focusNodeId,      setFocusNodeId]      = useState<string | null>(null)
     const [showMerge,        setShowMerge]        = useState(false)
+    const [fitTreeSignal,    setFitTreeSignal]    = useState(0)
+    const handleFitTreeView = () => {
+        setFitTreeSignal(prev => prev + 1)
+    }
 
     useEffect(() => {
         window.history.scrollRestoration = 'manual'
@@ -190,6 +194,7 @@ export default function App() {
                 onUndo={handleUndo}
                 onSearchSelect={handleSearchSelect}
                 onCreateTreeClick={() => setShowCreateTree(true)}
+                onTreeClick={handleFitTreeView}
                 onLogout={handleLogout}
             />
 
@@ -202,6 +207,7 @@ export default function App() {
                 showEdit={showEdit}
                 isLoading={isLoading}
                 focusNodeId={focusNodeId}
+                fitTreeSignal={fitTreeSignal}
                 onSelectPerson={id => {
                     setSelectedId(id)
                     if (!id) {

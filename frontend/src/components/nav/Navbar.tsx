@@ -18,6 +18,7 @@ type Props = {
     onSearchSelect: (node: NetworkNode) => void
     onCreateTreeClick: () => void
     onLogout: () => void
+    onTreeClick: () => void
 }
 
 export default function Navbar({
@@ -35,6 +36,7 @@ export default function Navbar({
     onSearchSelect,
     onCreateTreeClick,
     onLogout,
+    onTreeClick,
 }: Props) {
     return (
         <div style={{
@@ -168,19 +170,22 @@ export default function Navbar({
                 </div>
             </div>
 
-            <button style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: C.navActive,
-                fontSize: 14,
-                fontWeight: 600,
-                borderBottom: `2px solid ${C.gold}`,
-                padding: '20px 6px',
-                fontFamily: 'Georgia, serif',
-            }}>
-                Tree
-            </button>
+                    <button
+                        onClick={onTreeClick}
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: C.navActive,
+                            fontSize: 14,
+                            fontWeight: 600,
+                            borderBottom: `2px solid ${C.gold}`,
+                            padding: '20px 6px',
+                            fontFamily: 'Georgia, serif',
+                        }}
+                    >
+                        Tree
+                    </button>
 
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
                 <SearchBar
