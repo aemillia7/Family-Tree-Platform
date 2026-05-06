@@ -92,7 +92,7 @@ def test_get_nested_workspaces(client, db_session):
     db_session.commit()
 
     # Create branches
-    branch_1 = Branch(name="master", tree_id=tree.id, owner_id=user.id)
+    branch_1 = Branch(name="main", tree_id=tree.id, owner_id=user.id)
     branch_2 = Branch(name="feature-branch", tree_id=tree.id, owner_id=user.id)
     db_session.add_all([branch_1, branch_2])
     db_session.commit()
@@ -113,7 +113,7 @@ def test_get_nested_workspaces(client, db_session):
     assert len(branches) == 2
     
     branch_names = [b["name"] for b in branches]
-    assert "master" in branch_names
+    assert "main" in branch_names
     assert "feature-branch" in branch_names
 
 def test_get_all_workspaces_full_hierarchy(client, db_session):
@@ -138,7 +138,7 @@ def test_get_all_workspaces_full_hierarchy(client, db_session):
     db_session.commit()
 
     # 3. For the first Tree, create two Branches ('master' and 'experiment')
-    branch_1_1 = Branch(name="master", tree_id=tree_1.id, owner_id=user.id)
+    branch_1_1 = Branch(name="main", tree_id=tree_1.id, owner_id=user.id)
     branch_1_2 = Branch(name="experiment", tree_id=tree_1.id, owner_id=user.id)
     
     # 4. For the second Tree, create one Branch ('production')
@@ -163,7 +163,7 @@ def test_get_all_workspaces_full_hierarchy(client, db_session):
     assert tree_one_data["name"] == "Tree One"
     assert len(tree_one_data["branches"]) == 2
     tree_one_branch_names = [b["name"] for b in tree_one_data["branches"]]
-    assert "master" in tree_one_branch_names
+    assert "main" in tree_one_branch_names
     assert "experiment" in tree_one_branch_names
 
     assert tree_two_data["name"] == "Tree Two"
@@ -242,7 +242,7 @@ def test_create_tree_success(client, db_session, auth_setup):
     db_permission = db_session.query(TreePermission).filter_by(tree_id=tree_id, role="OWNER").first()
     assert db_permission is not None
     
-    db_branch = db_session.query(Branch).filter_by(tree_id=tree_id, name="master").first()
+    db_branch = db_session.query(Branch).filter_by(tree_id=tree_id, name="main").first()
     assert db_branch is not None
 
 def test_create_branch_success(client, db_session, auth_setup):
@@ -476,7 +476,7 @@ def test_undo_last_change_success(client, db_session):
     db_session.flush()
 
     perm = TreePermission(user_id=user.id, tree_id=tree.id, role="OWNER")
-    branch = Branch(name="master", tree_id=tree.id, owner_id=user.id)
+    branch = Branch(name="main", tree_id=tree.id, owner_id=user.id)
     db_session.add_all([perm, branch])
     db_session.commit()
 
