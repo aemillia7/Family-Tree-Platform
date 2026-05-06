@@ -188,6 +188,7 @@ export default function App() {
                 nodes={networkData.nodes}
                 authUsername={authUsername}
                 authEmail={authEmail}
+                token={authToken}
                 onBranchChange={setActiveBranchId}
                 onCreateBranchClick={() => setShowCreateBranch(true)}
                 onMergeClick={() => setShowMerge(true)}

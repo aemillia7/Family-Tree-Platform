@@ -280,3 +280,25 @@ export async function executeMerge(
     }
     return res.json()
 }
+
+export async function inviteUserToTree(
+    treeId: string,
+    payload: { email: string; role: 'VIEWER' | 'EDITOR' },
+    token: string
+): Promise<{ status: string; message: string }> {
+    const res = await fetch(`${BASE_URL}/api/trees/${treeId}/permissions`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+    })
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to invite user')
+    }
+
+    return res.json()
+}
