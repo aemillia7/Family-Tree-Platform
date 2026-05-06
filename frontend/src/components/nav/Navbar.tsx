@@ -2,6 +2,8 @@ import type { NetworkNode, WorkspaceRead } from '../../api'
 import { C } from '../../constants/theme'
 import SearchBar from './SearchBar'
 import UserMenu from './UserMenu'
+import { useState } from 'react'
+import InviteUserPopup from '../popups/InviteUserPopup'
 
 type Props = {
     treeLogo: string
@@ -11,6 +13,7 @@ type Props = {
     nodes: NetworkNode[]
     authUsername: string
     authEmail: string
+    token: string
     onBranchChange: (branchId: string) => void
     onCreateBranchClick: () => void
     onMergeClick: () => void
@@ -29,6 +32,7 @@ export default function Navbar({
     nodes,
     authUsername,
     authEmail,
+    token,
     onBranchChange,
     onCreateBranchClick,
     onMergeClick,
@@ -38,7 +42,14 @@ export default function Navbar({
     onLogout,
     onTreeClick,
 }: Props) {
+    const [inviteOpen, setInviteOpen] = useState(false)
+
+    const activeWorkspace = workspaces.find(ws =>
+        ws.branches.some(b => b.id === activeBranchId)
+    )
+
     return (
+    <>
         <div style={{
             background: C.navBg,
             flexShrink: 0,
@@ -135,6 +146,24 @@ export default function Navbar({
                     </button>
 
                     <button
+                        onClick={() => setInviteOpen(true)}
+                        disabled={!activeWorkspace}
+                        style={{
+                            background: 'transparent',
+                            border: `1px solid ${C.navMuted}`,
+                            borderRadius: 4,
+                            color: C.navMuted,
+                            fontSize: 12,
+                            padding: '4px 8px',
+                            cursor: !activeWorkspace ? 'not-allowed' : 'pointer',
+                            fontFamily: 'Georgia, serif',
+                        }}
+                    >
+                        + Invite
+                    </button>
+
+
+                    <button
                         onClick={onMergeClick}
                         disabled={workspaces.length === 0 || !activeBranchId}
                         style={{
@@ -210,12 +239,22 @@ export default function Navbar({
                     + New Tree
                 </button>
 
-                <UserMenu
+                    <UserMenu
                     username={authUsername}
                     email={authEmail}
                     onLogout={onLogout}
                 />
             </div>
         </div>
-    )
+
+        {activeWorkspace && (
+            <InviteUserPopup
+                treeId={activeWorkspace.id}
+                token={token}
+                open={inviteOpen}
+                onClose={() => setInviteOpen(false)}
+            />
+        )}
+    </>
+)
 }
