@@ -76,7 +76,7 @@ def import_from_json(session, filepath):
     session.add(master_tree)
     session.flush()
 
-    master_branch = Branch(tree_id=master_tree.id, owner_id=admin_user.id, name="master")
+    master_branch = Branch(tree_id=master_tree.id, owner_id=admin_user.id, name="main")
     session.add(master_branch)
     session.flush()
     logger.info(f"--- ATTENTION FRONTEND DEVS ---")
