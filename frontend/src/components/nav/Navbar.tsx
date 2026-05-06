@@ -13,6 +13,7 @@ type Props = {
     authEmail: string
     onBranchChange: (branchId: string) => void
     onCreateBranchClick: () => void
+    onMergeClick: () => void
     onUndo: () => void
     onSearchSelect: (node: NetworkNode) => void
     onCreateTreeClick: () => void
@@ -29,6 +30,7 @@ export default function Navbar({
     authEmail,
     onBranchChange,
     onCreateBranchClick,
+    onMergeClick,
     onUndo,
     onSearchSelect,
     onCreateTreeClick,
@@ -128,6 +130,23 @@ export default function Navbar({
                         }}
                     >
                         + Branch
+                    </button>
+
+                    <button
+                        onClick={onMergeClick}
+                        disabled={workspaces.length === 0 || !activeBranchId}
+                        style={{
+                            background: 'transparent',
+                            border: `1px solid ${C.navMuted}`,
+                            borderRadius: 4,
+                            color: C.navMuted,
+                            fontSize: 12,
+                            padding: '4px 8px',
+                            cursor: (workspaces.length === 0 || !activeBranchId) ? 'not-allowed' : 'pointer',
+                            fontFamily: 'Georgia, serif',
+                        }}
+                    >
+                        ⇌ Merge
                     </button>
 
                     <button

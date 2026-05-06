@@ -65,6 +65,12 @@ export interface WorkspaceRead {
     branches: BranchRead[]
 }
 
+export interface DiffItem {
+    entity_id: string
+    action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'IGNORE'
+    changes: Record<string, any>
+}
+
 export function isUnknown(node: NetworkNode): boolean {
     return node.label === '__unknown__'
 }
@@ -231,4 +237,46 @@ export async function undoLastChange(
         const data = await res.json().catch(() => ({}))
         throw new Error(data.detail ?? 'Failed to undo last change')
     }
+}
+
+export async function fetchMergeDiff(
+    sourceBranchId: string,
+    targetBranchId: string,
+    token: string
+): Promise<DiffItem[]> {
+    const res = await fetch(
+        `${BASE_URL}/api/branches/${sourceBranchId}/merge/${targetBranchId}/diff`,
+        {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+            },
+        }
+    )
+    if (!res.ok) throw new Error('Failed to fetch merge diff')
+    return res.json()
+}
+
+export async function executeMerge(
+    sourceBranchId: string,
+    targetBranchId: string,
+    approvedDiffs: DiffItem[],
+    token: string
+): Promise<{ status: string; transaction_id: string }> {
+    const res = await fetch(
+        `${BASE_URL}/api/branches/${sourceBranchId}/merge/${targetBranchId}`,
+        {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(approvedDiffs),
+        }
+    )
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Merge failed')
+    }
+    return res.json()
 }

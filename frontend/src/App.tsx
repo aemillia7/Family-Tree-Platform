@@ -7,6 +7,7 @@ import treeLogo from './assets/tree_logo.png'
 import SplashPage from './components/landing/SplashPage'
 import CreateTreePopup from './components/popups/CreateTreePopup'
 import CreateBranchPopup from './components/popups/CreateBranchPopup'
+import MergeModal from './components/nav/MergeModal'
 import Navbar from './components/nav/Navbar'
 import MainContent from './components/layout/MainContent'
 import { useAuth } from './hooks/useAuth'
@@ -24,6 +25,7 @@ export default function App() {
     const [newBranchName,    setNewBranchName]    = useState('')
     const [branchType,       setBranchType]       = useState<'empty' | 'copy'>('copy')
     const [focusNodeId,      setFocusNodeId]      = useState<string | null>(null)
+    const [showMerge,        setShowMerge]        = useState(false)
 
     useEffect(() => {
         window.history.scrollRestoration = 'manual'
@@ -184,6 +186,7 @@ export default function App() {
                 authEmail={authEmail}
                 onBranchChange={setActiveBranchId}
                 onCreateBranchClick={() => setShowCreateBranch(true)}
+                onMergeClick={() => setShowMerge(true)}
                 onUndo={handleUndo}
                 onSearchSelect={handleSearchSelect}
                 onCreateTreeClick={() => setShowCreateTree(true)}
@@ -267,6 +270,20 @@ export default function App() {
                         setShowCreateBranch(false)
                         setNewBranchName('')
                         setBranchType('copy')
+                    }}
+                />
+            )}
+
+            {/* Merge modal */}
+            {showMerge && (
+                <MergeModal
+                    workspaces={workspaces}
+                    activeBranchId={activeBranchId}
+                    authToken={authToken}
+                    onClose={() => setShowMerge(false)}
+                    onMergeComplete={() => {
+                        setShowMerge(false)
+                        setActiveBranchId(activeBranchId)
                     }}
                 />
             )}
