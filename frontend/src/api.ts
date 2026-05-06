@@ -22,6 +22,7 @@ export interface NetworkEdge {
     type: string
     points?: { x: number; y: number }[]
     fam_id?: string
+    metadata?: Record<string, any>;
 }
 
 export interface NetworkData {

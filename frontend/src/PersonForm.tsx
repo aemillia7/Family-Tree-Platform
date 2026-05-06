@@ -3,7 +3,7 @@
 // No API calls directly — delegates via onSubmit callbacks.
 
 import { useState } from 'react'
-import type { NetworkNode } from './api'
+import type { NetworkNode, NetworkEdge } from './api'
 import { isUnknown } from './api'
 
 const C = {
@@ -394,6 +394,119 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
             </div>
         </div>
     )
+}
+
+// ── Edit Relationship Popup ──────────────────────────────────────────────
+interface EditRelationshipProps {
+    edge: NetworkEdge
+    onSubmit: (payload: any) => Promise<void>
+    onClose: () => void
+}
+
+export function EditRelationshipPopup({ edge, onSubmit, onClose }: EditRelationshipProps) {
+    const isMarriage = edge.type === 'MARRIED_TO';
+    const isChild = edge.type === 'CHILD_OF';
+
+    const [form, setForm] = useState({
+        marriage_date: edge.metadata?.marriage_date || '',
+        marriage_place: edge.metadata?.marriage_place || '',
+        child_type: edge.metadata?.child_type || 'Biological',
+    });
+    const [msg, setMsg] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    const save = async () => {
+        setBusy(true); setMsg('');
+        try {
+            let payload: any = {};
+            if (isMarriage) {
+                payload = {
+                    marriage_date: form.marriage_date || null,
+                    marriage_place: form.marriage_place || null,
+                };
+            } else if (isChild) {
+                payload = { relationship_type: form.child_type };
+            }
+            await onSubmit(payload);
+            setMsg('✓ Updated!');
+            setTimeout(onClose, 900);
+        } catch (err: any) {
+            setMsg(err?.message ?? 'Error — try again.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div style={{
+            position: 'fixed', inset: 0, zIndex: 2000,
+            background: 'rgba(0,0,0,0.4)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }} onClick={onClose}>
+            <div style={{
+                background: C.sidebarBg, borderRadius: 14, padding: '26px 24px',
+                width: 370, boxShadow: '0 12px 50px rgba(0,0,0,0.3)',
+                border: `1px solid ${C.sidebarBorder}`,
+                maxHeight: '90vh', overflowY: 'auto',
+            }} onClick={e => e.stopPropagation()}>
+                <h3 style={{ margin: '0 0 16px', color: C.goldDark, fontSize: 18, fontWeight: 'normal' }}>
+                    Edit Relationship
+                </h3>
+
+                {msg && (
+                    <div style={{
+                        padding: '10px 12px', marginBottom: 14, borderRadius: 6,
+                        background: msg.includes('✓') ? '#e6f4ea' : '#fdf2f2',
+                        color: msg.includes('✓') ? '#1e4620' : '#8a3a3a',
+                        fontSize: 13, border: `1px solid ${msg.includes('✓') ? '#c3e6cb' : '#f5c6cb'}`
+                    }}>
+                        {msg}
+                    </div>
+                )}
+
+                {isMarriage && (
+                    <>
+                        <label style={lbl}>Marriage Date</label>
+                        <input style={inp} type="date" value={form.marriage_date}
+                               onChange={e => setForm(f => ({ ...f, marriage_date: e.target.value }))} />
+
+                        <label style={lbl}>Marriage Place</label>
+                        <input style={inp} value={form.marriage_place}
+                               onChange={e => setForm(f => ({ ...f, marriage_place: e.target.value }))} />
+                    </>
+                )}
+
+                {isChild && (
+                    <>
+                        <label style={lbl}>Child Type</label>
+                        <select style={inp} value={form.child_type}
+                                onChange={e => setForm(f => ({ ...f, child_type: e.target.value }))}>
+                            <option value="Biological">Biological</option>
+                            <option value="Adopted">Adopted</option>
+                            <option value="Stepchild">Stepchild</option>
+                            <option value="Foster">Foster</option>
+                        </select>
+                    </>
+                )}
+
+                <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
+                    <button onClick={save} disabled={busy} style={{
+                        flex: 1, padding: '10px', borderRadius: 7,
+                        background: C.goldDark, color: '#fff', border: 'none', cursor: 'pointer',
+                        fontSize: 14, fontFamily: 'Georgia, serif',
+                    }}>
+                        {busy ? 'Saving...' : 'Save'}
+                    </button>
+                    <button onClick={onClose} disabled={busy} style={{
+                        flex: 1, padding: '10px', borderRadius: 7,
+                        background: '#fdf8ee', color: C.goldDark,
+                        border: `1px solid ${C.sidebarBorder}`, cursor: 'pointer',
+                        fontSize: 14, fontFamily: 'Georgia, serif',
+                    }}>Cancel</button>
+                </div>
+            </div>
+        </div>
+    );
 }
 
 // ── Person Sidebar ─────────────────────────────────────────────────

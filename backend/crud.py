@@ -6,7 +6,7 @@ import uuid
 import copy
 from fastapi import HTTPException
 from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
-from schema import PersonCreate, UserCreate, RelativeCreate, PersonUpdate, TreeCreate, BranchCreate
+from schema import PersonCreate, UserCreate, RelativeCreate, PersonUpdate, TreeCreate, BranchCreate, FamilyUpdate, ChildLinkUpdate
 
 # --- User & Auth ---
 
@@ -527,3 +527,73 @@ def get_active_child_links_by_person_and_branch(db: Session, entity_id: str, bra
         FamilyChildLink.branch_id == branch_id,
         FamilyChildLink.is_active == True
     ).all()
+
+
+def update_family(db: Session, family_id: str, data: FamilyUpdate, transaction_id: uuid.UUID = None) -> Family:
+    """Updates a marriage/family record utilizing SCD2."""
+    old_family = db.query(Family).filter(
+        Family.entity_id == family_id, 
+        Family.is_active == True
+    ).first()
+    
+    if not old_family:
+        raise ValueError(f"Active family record with id {family_id} not found.")
+
+    # Preserve existing JSON data and update requested fields
+    current_json = copy.deepcopy(old_family.json_data) if old_family.json_data else {}
+    if data.marriage_date is not None:
+        current_json["marriage_date"] = data.marriage_date
+    if data.marriage_place is not None:
+        current_json["marriage_place"] = data.marriage_place
+
+    new_family = Family(
+        entity_id=old_family.entity_id,
+        partner1_id=old_family.partner1_id,
+        partner2_id=old_family.partner2_id,
+        branch_id=old_family.branch_id,
+        transaction_id=transaction_id,
+        json_data=current_json
+    )
+    
+    db.add(new_family)
+    db.flush()
+
+    old_family.transaction_id = transaction_id
+    old_family.is_active = False
+    old_family.valid_to = datetime.now(timezone.utc)
+    old_family.superseded_by = new_family.record_id
+    
+    db.commit()
+    db.refresh(new_family)
+    return new_family
+
+def update_family_child_link(db: Session, link_id: str, data: ChildLinkUpdate, transaction_id: uuid.UUID = None) -> FamilyChildLink:
+    """Updates a child's relationship type utilizing SCD2."""
+    old_link = db.query(FamilyChildLink).filter(
+        FamilyChildLink.entity_id == link_id,
+        FamilyChildLink.is_active == True
+    ).first()
+    
+    if not old_link:
+        raise ValueError(f"Active child link record with id {link_id} not found.")
+
+    new_link = FamilyChildLink(
+        entity_id=old_link.entity_id,
+        family_id=old_link.family_id,
+        child_person_id=old_link.child_person_id,
+        relationship_type=data.relationship_type,
+        branch_id=old_link.branch_id,
+        transaction_id=transaction_id
+    )
+    
+    db.add(new_link)
+    db.flush()
+
+    old_link.transaction_id = transaction_id
+    old_link.is_active = False
+    old_link.valid_to = datetime.now(timezone.utc)
+    old_link.superseded_by = new_link.record_id
+    
+    db.commit()
+    db.refresh(new_link)
+    return new_link
