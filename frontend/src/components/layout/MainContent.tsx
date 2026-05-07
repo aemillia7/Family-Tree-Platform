@@ -12,6 +12,7 @@ type Props = {
     fitTreeSignal: number
     focusNodeId?: string | null
     onSelectPerson: (id: string | null) => void
+    onRelationshipClick: (id: string) => void
     onAddMember: () => void
     onEditPerson: () => void
     onDeletePerson: () => void
@@ -32,6 +33,7 @@ export default function MainContent({
     focusNodeId,
     fitTreeSignal,
     onSelectPerson,
+    onRelationshipClick,
     onAddMember,
     onEditPerson,
     onDeletePerson,
@@ -60,11 +62,14 @@ export default function MainContent({
             <PersonSidebar
                 key={selectedNode.id}
                 node={selectedNode}
+                edges={networkData.edges}
+                nodes={networkData.nodes}
                 onClose={onCloseSidebar}
                 onAddMember={onAddMember}
                 onEdit={onEditPerson}
                 onDelete={onDeletePerson}
                 onAnonymise={onAnonymisePerson}
+                onSelectPerson={onRelationshipClick}
             />
         )}
     </div>

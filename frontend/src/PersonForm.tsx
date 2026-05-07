@@ -36,6 +36,7 @@ const lbl: React.CSSProperties = {
 interface AddMemberProps {
     anchorNode: NetworkNode | null
     nodes: NetworkNode[]
+    edges: { source: string; target: string; type: string }[]
     activeBranchId: string | null
     onSubmit: (payload: {
         first_name: string
@@ -64,7 +65,7 @@ interface AddMemberFormState {
     child_type: 'Biological' | 'Adopted' | 'Stepchild' | 'Foster'
 }
 
-export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, onClose }: AddMemberProps) {
+export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSubmit, onClose }: AddMemberProps) {
     const isFirstPerson = !anchorNode
 
     const [form, setForm] = useState<AddMemberFormState>({
@@ -83,6 +84,20 @@ export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, on
 
         const birthYear = form.birth_year || null
         const deathYear = form.death_year || null
+
+        // ── Co-parent required when anchor already has an existing family ──
+        if (!isFirstPerson && form.relationship === 'child' && !form.coparent_id && anchorNode) {
+            const existingFamIds = edges
+                .filter(e => e.source === anchorNode.id && e.type === 'MARRIED_TO')
+                .map(e => e.target)
+            const hasExistingFamily = existingFamIds.some(famId =>
+                edges.some(e => e.source === famId && e.type === 'CHILD_OF') &&
+                edges.some(e => e.target === famId && e.type === 'MARRIED_TO' && e.source !== anchorNode.id)
+            )
+            if (hasExistingFamily) {
+                setMsg(`${anchorNode.label.split(' ')[0]} already has children with another partner. Please select the co-parent for this child.`); return
+            }
+        }
 
         // ── Date validations using year extraction ────────────────
         const extractYear = (v: string | null | undefined) => {
@@ -144,13 +159,13 @@ export function AddMemberPopup({ anchorNode, nodes, activeBranchId, onSubmit, on
             position: 'fixed', inset: 0, zIndex: 2000,
             background: 'rgba(0,0,0,0.4)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }} onClick={onClose}>
+        }}>
             <div style={{
                 background: C.sidebarBg, borderRadius: 14, padding: '26px 24px',
                 width: 370, boxShadow: '0 12px 50px rgba(0,0,0,0.3)',
                 border: `1px solid ${C.sidebarBorder}`,
                 maxHeight: '90vh', overflowY: 'auto',
-            }} onClick={e => e.stopPropagation()}>
+            }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
                     <div style={{ fontSize: 17, fontWeight: 700, color: C.text, fontFamily: 'Georgia, serif' }}>
                         {isFirstPerson ? 'Add First Member' : 'Add Member'}
@@ -283,8 +298,8 @@ interface EditPersonProps {
 
 export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
     const [form, setForm] = useState({
-        first_name: node.first_name ?? '',
-        last_name:  node.last_name ?? '',
+        first_name: isUnknown(node) ? '' : (node.first_name ?? ''),
+        last_name:  isUnknown(node) ? '' : (node.last_name ?? ''),
         birth_year: node.birth_year ?? '',
         death_year: node.death_year ?? '',
         gender:     node.gender ?? 'Other',
@@ -334,13 +349,13 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
             position: 'fixed', inset: 0, zIndex: 2000,
             background: 'rgba(0,0,0,0.4)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }} onClick={onClose}>
+        }}>
             <div style={{
                 background: C.sidebarBg, borderRadius: 14, padding: '26px 24px',
                 width: 370, boxShadow: '0 12px 50px rgba(0,0,0,0.3)',
                 border: `1px solid ${C.sidebarBorder}`,
                 maxHeight: '90vh', overflowY: 'auto',
-            }} onClick={e => e.stopPropagation()}>
+            }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <div style={{ fontSize: 17, fontWeight: 700, color: C.text, fontFamily: 'Georgia, serif' }}>Edit Member</div>
                     <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 19, cursor: 'pointer', color: C.sidebarMuted }}>✕</button>
@@ -512,11 +527,14 @@ export function EditRelationshipPopup({ edge, onSubmit, onClose }: EditRelations
 // ── Person Sidebar ─────────────────────────────────────────────────
 interface PersonSidebarProps {
     node: NetworkNode & { first_name?: string; last_name?: string }
+    edges: { source: string; target: string; type: string }[]
+    nodes: NetworkNode[]
     onClose: () => void
     onAddMember: () => void
     onEdit: () => void
     onDelete: () => void
     onAnonymise: () => void
+    onSelectPerson: (id: string) => void
 }
 
 function genderColor(g?: string) {
@@ -525,13 +543,55 @@ function genderColor(g?: string) {
     return '#6b5520'
 }
 
-export function PersonSidebar({ node, onClose, onAddMember, onEdit, onDelete, onAnonymise }: PersonSidebarProps) {
+export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit, onDelete, onAnonymise, onSelectPerson }: PersonSidebarProps) {
     const unknown   = isUnknown(node)
     const col       = unknown ? C.unknownMuted : genderColor(node.gender)
     const firstName = unknown ? '—' : (node.first_name || node.label || '—')
     const lastName  = unknown ? '—' : (node.last_name || '—')
 
     const [confirmState, setConfirmState] = useState<null | 'anonymise' | 'delete'>(null)
+
+    // ── Resolve relationships by traversing family anchor nodes ────
+    const safeEdges = edges ?? []
+    const safeNodes = nodes ?? []
+    const relationships: { label: string; name: string; id: string }[] = []
+
+    // Partners and children: find fam anchors where this person is a partner
+    const partnerFamIds = safeEdges
+        .filter(e => e.source === node.id && e.type === 'MARRIED_TO')
+        .map(e => e.target)
+
+    for (const famId of partnerFamIds) {
+        // Other partners in this family
+        safeEdges
+            .filter(e => e.target === famId && e.type === 'MARRIED_TO' && e.source !== node.id)
+            .forEach(e => {
+                const p = safeNodes.find(n => n.id === e.source)
+                if (p) relationships.push({ label: 'Partner', name: p.label, id: p.id })
+            })
+
+        // Children of this family
+        safeEdges
+            .filter(e => e.source === famId && e.type === 'CHILD_OF')
+            .forEach(e => {
+                const c = safeNodes.find(n => n.id === e.target)
+                if (c) relationships.push({ label: 'Child', name: c.label, id: c.id })
+            })
+    }
+
+    // Parents: find fam anchors where this person is a child
+    const parentFamIds = safeEdges
+        .filter(e => e.type === 'CHILD_OF' && e.target === node.id)
+        .map(e => e.source)
+
+    for (const famId of parentFamIds) {
+        safeEdges
+            .filter(e => e.target === famId && e.type === 'MARRIED_TO')
+            .forEach(e => {
+                const p = safeNodes.find(n => n.id === e.source)
+                if (p) relationships.push({ label: 'Parent', name: p.label, id: p.id })
+            })
+    }
 
     return (
         <div style={{
@@ -586,24 +646,38 @@ export function PersonSidebar({ node, onClose, onAddMember, onEdit, onDelete, on
                         <div style={{ fontSize: 14, color: C.text, fontFamily: 'Georgia, serif' }}>{row.value}</div>
                     </div>
                 ))}
+
+                {/* Relationships section */}
+                {relationships.length > 0 && (
+                    <div style={{ padding: '10px 0', borderBottom: `1px solid ${C.sidebarBorder}` }}>
+                        <div style={{ fontSize: 10, color: C.sidebarMuted, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, marginBottom: 6 }}>
+                            Relationships
+                        </div>
+                        {relationships.map((r, i) => (
+                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: C.text, fontFamily: 'Georgia, serif', marginBottom: 4 }}>
+                                <span style={{ color: C.sidebarMuted, fontSize: 12 }}>{r.label}</span>
+                                <span
+                                    onClick={() => onSelectPerson(r.id)}
+                                    style={{ cursor: 'pointer', color: C.goldDark, textDecoration: 'underline', textDecorationStyle: 'dotted' }}
+                                >{r.name}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <div style={{ padding: '14px 18px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {!unknown && (
-                    <>
-                        <button onClick={onEdit} style={{
-                            width: '100%', padding: '11px', borderRadius: 8,
-                            background: C.goldDark, color: '#fff', border: 'none',
-                            cursor: 'pointer', fontSize: 14, fontWeight: 600, fontFamily: 'Georgia, serif',
-                        }}>✎ Edit Info</button>
-                        <button onClick={onAddMember} style={{
-                            width: '100%', padding: '11px', borderRadius: 8,
-                            background: 'none', color: C.goldDark,
-                            border: `1.5px solid ${C.gold}`, cursor: 'pointer',
-                            fontSize: 14, fontWeight: 600, fontFamily: 'Georgia, serif',
-                        }}>+ Add Related Member</button>
-                    </>
-                )}
+                <button onClick={onEdit} style={{
+                    width: '100%', padding: '11px', borderRadius: 8,
+                    background: C.goldDark, color: '#fff', border: 'none',
+                    cursor: 'pointer', fontSize: 14, fontWeight: 600, fontFamily: 'Georgia, serif',
+                }}>✎ Edit Info</button>
+                <button onClick={onAddMember} style={{
+                    width: '100%', padding: '11px', borderRadius: 8,
+                    background: 'none', color: C.goldDark,
+                    border: `1.5px solid ${C.gold}`, cursor: 'pointer',
+                    fontSize: 14, fontWeight: 600, fontFamily: 'Georgia, serif',
+                }}>+ Add Related Member</button>
 
                 {confirmState === null && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

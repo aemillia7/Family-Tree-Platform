@@ -15,7 +15,7 @@ import { useNetwork } from './hooks/useNetwork'
 import { useWorkspace } from './hooks/useWorkspace'
 
 export default function App() {
-    const [showSplash, setShowSplash] = useState(() => !sessionStorage.getItem('authToken'))
+    const [showSplash,       setShowSplash]       = useState(true)
     const [selectedId,       setSelectedId]       = useState<string | null>(null)
     const [selectedEdge,     setSelectedEdge]     = useState<NetworkEdge | null>(null)
     const [showAdd,          setShowAdd]          = useState(false)
@@ -93,15 +93,24 @@ export default function App() {
         setTimeout(() => setFocusNodeId(null), 500)
     }
 
+    // ── Relationship click ─────────────────────────────────────────
+    const handleRelationshipClick = (id: string) => {
+        setSelectedId(id)
+        setFocusNodeId(id)
+        setTimeout(() => setFocusNodeId(null), 500)
+    }
+
     // ── Add person ─────────────────────────────────────────────────
     const handleAddPerson = async (payload: any) => {
         await addPerson(payload, selectedId)
+        setShowAdd(false)
     }
 
     // ── Edit person ────────────────────────────────────────────────
     const handleEditPerson = async (payload: any) => {
         if (!selectedId) return
         await editPerson(selectedId, payload)
+        setShowEdit(false)
     }
 
     // ── Delete person ──────────────────────────────────────────────
@@ -221,7 +230,7 @@ export default function App() {
                         setShowEdit(false)
                     }
                 }}
-
+                onRelationshipClick={handleRelationshipClick}
                 onAddMember={() => setShowAdd(true)}
                 onEditPerson={() => setShowEdit(true)}
                 onDeletePerson={handleDeletePerson}
@@ -246,6 +255,7 @@ export default function App() {
                 <AddMemberPopup
                     anchorNode={selectedNode}
                     nodes={networkData.nodes}
+                    edges={networkData.edges}
                     activeBranchId={activeBranchId}
                     onSubmit={handleAddPerson}
                     onClose={() => setShowAdd(false)}
