@@ -626,3 +626,104 @@ def test_update_child_link_type_api(client, db_session):
     assert res.status_code == 200
     data = res.json()
     assert data["relationship_type"] == "Adopted"
+
+def test_delete_branch_success(client, db_session):
+    """
+    Verify that an OWNER can successfully delete a specific branch and 
+    all its associated data from the workspace.
+    """
+    owner_payload = {"username": "branch_deleter", "email": "branch_deleter@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, owner_payload)
+    owner = db_session.query(User).filter(User.email == "branch_deleter@example.com").first()
+
+    tree = Tree(name="Tree with branches")
+    db_session.add(tree)
+    db_session.flush()
+
+    perm = TreePermission(user_id=owner.id, tree_id=tree.id, role="OWNER")
+    branch_to_delete = Branch(name="branch-to-delete", tree_id=tree.id, owner_id=owner.id)
+    branch_to_keep = Branch(name="branch-to-keep", tree_id=tree.id, owner_id=owner.id)
+    
+    db_session.add_all([perm, branch_to_delete, branch_to_keep])
+    db_session.commit()
+
+    # IDs vor dem expire_all() speichern!
+    target_branch_id = branch_to_delete.id
+    kept_branch_id = branch_to_keep.id
+
+    # Act
+    res = client.delete(f"/api/trees/{tree.id}/branches/{target_branch_id}", headers=headers)
+
+    # Assert
+    assert res.status_code == 200
+    assert "successfully deleted" in res.json()["message"]
+
+    db_session.expire_all()
+    deleted_branch = db_session.query(Branch).filter_by(id=target_branch_id).first()
+    kept_branch = db_session.query(Branch).filter_by(id=kept_branch_id).first()
+    
+    assert deleted_branch is None
+    assert kept_branch is not None
+
+
+def test_delete_tree_success(client, db_session):
+    """
+    Verify that an OWNER can successfully delete an entire tree, 
+    cascading the deletion to all its branches and permissions.
+    """
+    owner_payload = {"username": "tree_deleter", "email": "tree_deleter@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, owner_payload)
+    owner = db_session.query(User).filter(User.email == "tree_deleter@example.com").first()
+
+    tree = Tree(name="Tree to Delete")
+    db_session.add(tree)
+    db_session.flush()
+
+    perm = TreePermission(user_id=owner.id, tree_id=tree.id, role="OWNER")
+    branch = Branch(name="main", tree_id=tree.id, owner_id=owner.id)
+    db_session.add_all([perm, branch])
+    db_session.commit()
+
+    # IDs vor dem expire_all() speichern!
+    target_tree_id = tree.id
+    target_branch_id = branch.id
+
+    # Act
+    res = client.delete(f"/api/trees/{target_tree_id}", headers=headers)
+
+    # Assert
+    assert res.status_code == 200
+    assert "successfully deleted" in res.json()["message"]
+
+    db_session.expire_all()
+    deleted_tree = db_session.query(Tree).filter_by(id=target_tree_id).first()
+    deleted_branch = db_session.query(Branch).filter_by(id=target_branch_id).first()
+    deleted_perm = db_session.query(TreePermission).filter_by(tree_id=target_tree_id).first()
+
+    assert deleted_tree is None
+    assert deleted_branch is None
+    assert deleted_perm is None
+
+def test_delete_tree_unauthorized(client, db_session):
+    """
+    Negative Test: Verify that an EDITOR cannot delete a tree.
+    """
+    # Arrange
+    editor_payload = {"username": "tree_editor", "email": "tree_editor@example.com", "password": "SecurePassword123!"}
+    headers = _get_auth_headers(client, editor_payload)
+    editor = db_session.query(User).filter(User.email == "tree_editor@example.com").first()
+
+    tree = Tree(name="Safe Tree")
+    db_session.add(tree)
+    db_session.flush()
+
+    perm = TreePermission(user_id=editor.id, tree_id=tree.id, role="EDITOR")
+    db_session.add(perm)
+    db_session.commit()
+
+    # Act
+    res = client.delete(f"/api/trees/{tree.id}", headers=headers)
+
+    # Assert: Should reject with 403 Forbidden
+    assert res.status_code == 403
+    assert "Only the tree owner" in res.json()["detail"]

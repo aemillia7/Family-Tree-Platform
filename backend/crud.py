@@ -251,7 +251,7 @@ def get_all_persons(db: Session, branch_id: str = None):
         
     # Order deterministically (surname, given name, gender) to ensure consistent graph layout 
     # across deep-copied branches without relying on mutable UUIDs
-    return query.order_by(Person.surname.asc(), Person.given_name.asc(), Person.gender.asc()).all()
+    return query.order_by(Person.entity_id.asc()).all()
 
 def get_all_families(db: Session, branch_id: str = None):
     """Fetch all family relationships (edges) for the graph, optionally filtered by branch."""
@@ -597,3 +597,35 @@ def update_family_child_link(db: Session, link_id: str, data: ChildLinkUpdate, t
     db.commit()
     db.refresh(new_link)
     return new_link
+
+def delete_branch_cascade(db: Session, branch_id: str):
+    """
+    Safely deletes a branch and cascades the deletion to all associated 
+    graph nodes (persons) and edges (families, links) to prevent orphaned records.
+    """
+    # 1. Delete all graph entities associated with this specific branch
+    db.query(Person).filter(Person.branch_id == branch_id).delete(synchronize_session=False)
+    db.query(FamilyChildLink).filter(FamilyChildLink.branch_id == branch_id).delete(synchronize_session=False)
+    db.query(Family).filter(Family.branch_id == branch_id).delete(synchronize_session=False)
+    
+    # 2. Delete the branch itself
+    db.query(Branch).filter(Branch.id == branch_id).delete(synchronize_session=False)
+    db.commit()
+
+
+def delete_tree_cascade(db: Session, tree_id: str):
+    """
+    Completely removes a master tree by iterating through and deleting 
+    all its branches, followed by all permission records, and finally the tree itself.
+    """
+    # 1. Fetch and delete all associated branches first
+    branches = db.query(Branch).filter(Branch.tree_id == tree_id).all()
+    for branch in branches:
+        delete_branch_cascade(db, str(branch.id))
+        
+    # 2. Remove all RBAC permission records for this tree
+    db.query(TreePermission).filter(TreePermission.tree_id == tree_id).delete(synchronize_session=False)
+    
+    # 3. Delete the master tree record
+    db.query(Tree).filter(Tree.id == tree_id).delete(synchronize_session=False)
+    db.commit()
