@@ -30,7 +30,7 @@ class User(Base):
     email = Column(String(255), unique=True, nullable=False)
 
     hashed_password = Column(String(255), nullable=False)
-
+    is_admin = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # Relationships
@@ -128,7 +128,7 @@ class Person(VersionedMixin, Base):
     gramps_id = Column(String(50), index=True)
     given_name = Column(String(255), index=True)
     surname = Column(String(255), index=True)
-    
+    image_url = Column(String(512), nullable=True)
     # Strict enum for database consistency
     gender = Column(Enum('Male', 'Female', 'Unknown', 'Other', name='gender_types'))
     

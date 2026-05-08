@@ -332,3 +332,65 @@ def undo_last_change(
         logger.error(f"Failed to undo last action: {e}", exc_info=True)
         db.rollback()
         raise HTTPException(status_code=500, detail="Internal server error during undo.")
+
+@router.delete("/trees/{tree_id}/branches/{branch_id}", status_code=status.HTTP_200_OK)
+def delete_workspace_branch(
+    tree_id: str,
+    branch_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Deletes a specific branch. 
+    Requires the current user to be the OWNER of the parent tree (or a global admin).
+    """
+    # 1. Verify that the user has OWNER privileges for this tree
+    permission = crud.get_tree_permission(db, tree_id, str(current_user.id))
+    if not current_user.is_admin and (not permission or permission.role != 'OWNER'):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the tree owner or an admin can delete branches."
+        )
+
+    # 2. Execute cascading deletion
+    try:
+        crud.delete_branch_cascade(db, branch_id)
+        return {"status": "success", "message": f"Branch {branch_id} successfully deleted."}
+    except Exception as e:
+        logger.error(f"Failed to delete branch {branch_id}: {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete the branch due to a server error."
+        )
+
+
+@router.delete("/trees/{tree_id}", status_code=status.HTTP_200_OK)
+def delete_workspace_tree(
+    tree_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Completely deletes a master tree, including all nested branches and permissions.
+    Requires the current user to be the OWNER of the tree (or a global admin).
+    """
+    # 1. Verify that the user has OWNER privileges for this tree
+    permission = crud.get_tree_permission(db, tree_id, str(current_user.id))
+    if not current_user.is_admin and (not permission or permission.role != 'OWNER'):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the tree owner or an admin can delete the entire tree."
+        )
+
+    # 2. Execute full cascading deletion
+    try:
+        crud.delete_tree_cascade(db, tree_id)
+        return {"status": "success", "message": f"Tree {tree_id} successfully deleted."}
+    except Exception as e:
+        logger.error(f"Failed to delete tree {tree_id}: {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete the tree due to a server error."
+        )
