@@ -394,3 +394,59 @@ def test_create_child_for_unknown_parent_integration(client, db_session, auth_se
     # IN TDD RED PHASE: This will fail with 422 because Pydantic blocks it.
     assert res.status_code == 201
     assert res.json()["status"] == "success"
+
+def test_create_social_cycle_with_existing_person(client, db_session, auth_setup):
+    """
+    TDD Step 1: Topology preparation for Pedigree Collapse.
+    Verifies that the API can link two ALREADY EXISTING persons as spouses 
+    using 'existing_person_id', effectively closing a graph cycle without 
+    creating duplicate records.
+    """
+    from models import Person
+    headers, branch = auth_setup
+    
+    # 1. Setup: Create two independent persons in the database
+    person_a_id = uuid.uuid4()
+    person_a = Person(
+        entity_id=person_a_id, 
+        branch_id=branch.id, 
+        given_name="Cousin", 
+        surname="A", 
+        gender="Male", 
+        json_data={}
+    )
+    
+    person_b_id = uuid.uuid4()
+    person_b = Person(
+        entity_id=person_b_id, 
+        branch_id=branch.id, 
+        given_name="Cousin", 
+        surname="B", 
+        gender="Female", 
+        json_data={}
+    )
+    
+    db_session.add_all([person_a, person_b])
+    db_session.commit()
+
+    # 2. Act: Send payload with 'existing_person_id' instead of names
+    payload = {
+        "existing_person_id": str(person_b_id), # We want to link existing Person B
+        "gender": "Female",
+        "branch_id": str(branch.id),
+        "relationship": "spouse"
+    }
+
+    res = client.post(f"/persons/{str(person_a_id)}/relatives", json=payload, headers=headers)
+
+    # 3. Assert: We expect 201 Created and the family link established.
+    # IN TDD RED PHASE: This will fail (likely 422 or 400) because the API 
+    # doesn't know 'existing_person_id' yet and blocks missing names.
+    assert res.status_code == 201
+    
+    # Verify the cycle in the DB
+    family = db_session.query(Family).filter(
+        Family.partner1_id == person_a_id,
+        Family.partner2_id == person_b_id
+    ).first()
+    assert family is not None

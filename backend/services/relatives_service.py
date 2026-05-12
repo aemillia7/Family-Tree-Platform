@@ -23,29 +23,43 @@ def _handle_spouse_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uu
 def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uuid.UUID, new_uuid: uuid.UUID, relative_data: RelativeCreate, transaction_id: uuid.UUID = None):
     """Business logic defining how to allocate new children mapping to the target's respective single or dual-parent family."""
     families = crud.get_families_by_person(db, target_uuid)
-    
     target_family = None
-    if not families:
-        target_family = crud.create_family_record(
-            db=db,
-            branch_id=branch_uuid,
-            partner1_id=target_uuid,
-            transaction_id=transaction_id
-        )
-    elif len(families) == 1:
-        target_family = families[0]
-    else:
-        if not relative_data.coparent_id:
-            raise ValueError("Target has multiple families. coparent_id is required.")
-        
+    
+    if relative_data.coparent_id:
+        # A co-parent was specified
         coparent_uuid = uuid.UUID(relative_data.coparent_id)
+        
+        # 1. Check if they ALREADY have a family together
         target_family = next(
             (f for f in families if f.partner1_id == coparent_uuid or f.partner2_id == coparent_uuid),
             None
         )
+        
+        # 2. If they don't have a family together yet, CREATE a new one with BOTH partners!
         if not target_family:
-            raise ValueError(f"Family not found for coparent_id {relative_data.coparent_id}")
+            target_family = crud.create_family_record(
+                db=db,
+                branch_id=branch_uuid,
+                partner1_id=target_uuid,
+                partner2_id=coparent_uuid, # <-- Der fehlende Baustein!
+                transaction_id=transaction_id
+            )
+    else:
+        # No co-parent specified
+        if not families:
+            # Create single parent family
+            target_family = crud.create_family_record(
+                db=db,
+                branch_id=branch_uuid,
+                partner1_id=target_uuid,
+                transaction_id=transaction_id
+            )
+        elif len(families) == 1:
+            target_family = families[0]
+        else:
+            raise ValueError("Target has multiple families. coparent_id is required.")
             
+    # Add the child to the resolved family
     crud.create_family_child_link(
         db=db,
         branch_id=branch_uuid,
@@ -132,40 +146,49 @@ def process_new_relative(db: Session, target_id: str, relative_data: RelativeCre
     target = crud.get_active_person(db, target_id)
     if not target:
         raise ValueError(f"Target person with id {target_id} not found or inactive")
-        
-    # --- Dynamic Name Validation (Edge case: Anonymized Nodes) ---
-    # We enforce name presence here instead of Pydantic. This allows us to bypass 
-    # the strict check if the target parent is anonymized (__unknown__) and we are adding a child.
-    first = relative_data.first_name.strip() if relative_data.first_name else ""
-    last = relative_data.last_name.strip() if relative_data.last_name else ""
-
-    if not first and not last:
-        is_anonymized_parent = target.given_name == "__unknown__"
-        is_child_relationship = relative_data.relationship == "child"
-        
-        # Throw validation error ONLY if it's not our allowed edge case
-        if not (is_anonymized_parent and is_child_relationship):
-            raise ValueError("At least one valid name (first_name or last_name) must be provided.")
 
     try:
         branch_uuid = uuid.UUID(relative_data.branch_id)
         target_entity_id = target.entity_id
         
-        # Leverage generalized atomic DB access creation
-        new_person = crud.create_person_record(
-            db=db,
-            first_name=relative_data.first_name,
-            last_name=relative_data.last_name,
-            gender=relative_data.gender,
-            branch_id=branch_uuid,
-            birth_date=relative_data.birth_date,
-            death_date=relative_data.death_date,
-            birth_place=relative_data.birth_place,
-            death_place=relative_data.death_place,
-            transaction_id=transaction_id
-        )
-        
-        new_entity_id = new_person.entity_id
+        # Check if we are linking an existing node (to enable graph cycles/pedigree collapse)
+        # or creating a new person record from scratch.
+        if getattr(relative_data, 'existing_person_id', None):
+            # Linking existing node
+            new_person = crud.get_active_person(db, relative_data.existing_person_id)
+            if not new_person:
+                raise ValueError(f"Existing person with id {relative_data.existing_person_id} not found or inactive")
+            new_entity_id = new_person.entity_id
+        else:
+            # Creating new node
+            # --- Dynamic Name Validation (Edge case: Anonymized Nodes) ---
+            # We enforce name presence here instead of Pydantic. This allows us to bypass 
+            # the strict check if the target parent is anonymized (__unknown__) and we are adding a child.
+            first = relative_data.first_name.strip() if relative_data.first_name else ""
+            last = relative_data.last_name.strip() if relative_data.last_name else ""
+
+            if not first and not last:
+                is_anonymized_parent = target.given_name == "__unknown__"
+                is_child_relationship = relative_data.relationship == "child"
+                
+                # Throw validation error ONLY if it's not our allowed edge case
+                if not (is_anonymized_parent and is_child_relationship):
+                    raise ValueError("At least one valid name (first_name or last_name) must be provided.")
+
+            # Leverage generalized atomic DB access creation
+            new_person = crud.create_person_record(
+                db=db,
+                first_name=relative_data.first_name,
+                last_name=relative_data.last_name,
+                gender=relative_data.gender,
+                branch_id=branch_uuid,
+                birth_date=relative_data.birth_date,
+                death_date=relative_data.death_date,
+                birth_place=relative_data.birth_place,
+                death_place=relative_data.death_place,
+                transaction_id=transaction_id
+            )
+            new_entity_id = new_person.entity_id
         
         if relative_data.relationship == 'spouse':
             _handle_spouse_creation(db, branch_uuid, target_entity_id, new_entity_id, relative_data, transaction_id=transaction_id)

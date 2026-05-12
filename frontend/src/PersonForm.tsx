@@ -39,6 +39,7 @@ interface AddMemberProps {
     edges: { source: string; target: string; type: string }[]
     activeBranchId: string | null
     onSubmit: (payload: {
+        existing_person_id?: string
         first_name: string
         last_name: string
         birth_date: string | null
@@ -54,6 +55,7 @@ interface AddMemberProps {
 }
 
 interface AddMemberFormState {
+    existing_person_id: string
     first_name: string
     last_name: string
     birth_year: string
@@ -69,7 +71,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
     const isFirstPerson = !anchorNode
 
     const [form, setForm] = useState<AddMemberFormState>({
-        first_name: '', last_name: '', birth_year: '', death_year: '',
+        existing_person_id: '', first_name: '', last_name: '', birth_year: '', death_year: '',
         gender: 'Male', relationship: 'child', child_type: 'Biological',
     })
     const [msg,  setMsg]  = useState('')
@@ -77,9 +79,17 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
 
     const save = async () => {
         if (!activeBranchId) { setMsg('Error: No active branch selected.'); return }
-        if (!form.first_name.trim() && !form.last_name.trim()) { 
-            setMsg('Please provide at least a first or last name.'); 
-            return 
+        
+        // --- Name Validations ---
+        // If an existing person is selected, we skip the name validation since we are linking, not creating.
+        if (!form.existing_person_id) {
+            const isAnonymizedParent = anchorNode && isUnknown(anchorNode);
+            const isChildRelationship = form.relationship === 'child' || (isFirstPerson ? true : false);
+            
+            if (!form.first_name.trim() && !form.last_name.trim() && !(isAnonymizedParent && isChildRelationship)) {
+                setMsg('Please provide at least a first or last name.'); 
+                return 
+            }
         }
 
         const birthYear = form.birth_year || null
@@ -137,6 +147,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
         setBusy(true); setMsg('')
         try {
             await onSubmit({
+                existing_person_id: form.existing_person_id || undefined,
                 first_name:   form.first_name,
                 last_name:    form.last_name,
                 birth_date:   birthYear,
@@ -195,6 +206,16 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                             <option value="half_sibling">Half Sibling</option>
                         </select>
 
+                        {/* Person Selection to link an existing node (enables Pedigree Collapse / cycles) */}
+                        <label style={lbl}>Member to add</label>
+                        <select style={inp} value={form.existing_person_id}
+                            onChange={e => setForm(f => ({ ...f, existing_person_id: e.target.value }))}>
+                            <option value="">--- Create New Person ---</option>
+                            {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
+                                <option key={n.id} value={n.id}>{n.label || 'Unknown Pessoa'}</option>
+                            ))}
+                        </select>
+
                         {form.relationship === 'child' && (
                             <>
                                 <label style={lbl}>Child Type</label>
@@ -232,27 +253,32 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                     </>
                 )}
 
-                <label style={lbl}>First Name </label>
-                <input style={inp} value={form.first_name}
-                    onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
+                {/* Only render manual inputs if we are creating a brand new person (not linking an existing one) */}
+                {!form.existing_person_id && (
+                    <>
+                        <label style={lbl}>First Name </label>
+                        <input style={inp} value={form.first_name}
+                            onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
 
-                <label style={lbl}>Last Name </label>
-                <input style={inp} value={form.last_name}
-                    onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
+                        <label style={lbl}>Last Name </label>
+                        <input style={inp} value={form.last_name}
+                            onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
 
-                <label style={lbl}>Date of Birth</label>
-                <input style={inp} type="date" value={form.birth_year}
-                    onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))} />
+                        <label style={lbl}>Date of Birth</label>
+                        <input style={inp} type="date" value={form.birth_year}
+                            onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))} />
 
-                <label style={lbl}>Date of Death</label>
-                <input style={inp} type="date" value={form.death_year}
-                    onChange={e => setForm(f => ({ ...f, death_year: e.target.value }))} />
+                        <label style={lbl}>Date of Death</label>
+                        <input style={inp} type="date" value={form.death_year}
+                            onChange={e => setForm(f => ({ ...f, death_year: e.target.value }))} />
 
-                <label style={lbl}>Gender</label>
-                <select style={inp} value={form.gender}
-                    onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}>
-                    <option>Male</option><option>Female</option><option>Other</option>
-                </select>
+                        <label style={lbl}>Gender</label>
+                        <select style={inp} value={form.gender}
+                            onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}>
+                            <option>Male</option><option>Female</option><option>Other</option>
+                        </select>
+                    </>
+                )}
 
                 {msg && (
                     <div style={{
