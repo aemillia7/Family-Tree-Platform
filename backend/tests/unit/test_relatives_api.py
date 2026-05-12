@@ -315,3 +315,82 @@ def test_create_relative_single_name_success(client, db_session):
     
     assert res.status_code == 201
     assert "Unknown Spouse" in res.json()["name"]
+
+def test_create_child_with_empty_names_fails_by_default(client, db_session, auth_setup):
+    """
+    TDD Step 1: Simulating the validation behavior.
+    Verifies that sending an empty first_name and last_name for a NORMAL parent
+    results in a 400 Bad Request from our custom service logic.
+    """
+    from models import Person 
+    headers, branch = auth_setup
+    
+    normal_parent_id = uuid.uuid4()
+    normal_person = Person(
+        entity_id=normal_parent_id,
+        branch_id=branch.id,
+        given_name="Max",
+        surname="Mustermann",
+        gender="Male",
+        json_data={}
+    )
+    db_session.add(normal_person)
+    db_session.commit()
+    
+    payload = {
+        "first_name": "",
+        "last_name": "",
+        "gender": "Unknown",
+        "branch_id": str(branch.id),
+        "relationship": "child",
+        "child_type": "Biological"
+    }
+    
+    response = client.post(f"/persons/{str(normal_parent_id)}/relatives", json=payload, headers=headers)
+    
+    assert response.status_code == 400
+    
+    assert "At least one valid name" in response.json()["detail"]
+
+def test_create_child_for_unknown_parent_integration(client, db_session, auth_setup):
+    """
+    TDD Step 2: Verify that creating a child node without names for an 
+    '__unknown__' parent succeeds. Currently fails due to Pydantic validation.
+    """
+    
+    headers, branch = auth_setup
+
+    # 1. Setup the target parent node as an anonymized/__unknown__ person
+    unknown_parent_id = uuid.uuid4()
+    unknown_person = Person(
+        entity_id=unknown_parent_id,
+        branch_id=branch.id,
+        given_name="__unknown__",
+        surname="",
+        gender="Unknown",
+        json_data={}
+    )
+    db_session.add(unknown_person)
+    db_session.commit()
+
+    # 2. Payload representing a new child with intentionally empty names
+    payload = {
+        "first_name": "",
+        "last_name": "",
+        "gender": "Unknown",
+        "branch_id": str(branch.id),
+        "relationship": "child",
+        "child_type": "Biological"
+    }
+
+    # 3. Act: Attempt to create the relative via the API
+    res = client.post(
+        f"/persons/{str(unknown_parent_id)}/relatives", 
+        json=payload, 
+        headers=headers
+    )
+
+    # 4. Assert: We expect a 201 Created once the bug is fixed.
+    # IN TDD RED PHASE: This will fail with 422 because Pydantic blocks it.
+    assert res.status_code == 201
+    assert res.json()["status"] == "success"
