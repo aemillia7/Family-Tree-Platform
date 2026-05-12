@@ -133,6 +133,20 @@ def process_new_relative(db: Session, target_id: str, relative_data: RelativeCre
     if not target:
         raise ValueError(f"Target person with id {target_id} not found or inactive")
         
+    # --- Dynamic Name Validation (Edge case: Anonymized Nodes) ---
+    # We enforce name presence here instead of Pydantic. This allows us to bypass 
+    # the strict check if the target parent is anonymized (__unknown__) and we are adding a child.
+    first = relative_data.first_name.strip() if relative_data.first_name else ""
+    last = relative_data.last_name.strip() if relative_data.last_name else ""
+
+    if not first and not last:
+        is_anonymized_parent = target.given_name == "__unknown__"
+        is_child_relationship = relative_data.relationship == "child"
+        
+        # Throw validation error ONLY if it's not our allowed edge case
+        if not (is_anonymized_parent and is_child_relationship):
+            raise ValueError("At least one valid name (first_name or last_name) must be provided.")
+
     try:
         branch_uuid = uuid.UUID(relative_data.branch_id)
         target_entity_id = target.entity_id

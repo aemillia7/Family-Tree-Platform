@@ -92,15 +92,6 @@ class RelativeCreate(BaseModel):
     def check_dates(cls, v):
         return validate_fuzzy_date_format(v)
 
-    @model_validator(mode='after')
-    def check_at_least_one_name(self) -> 'RelativeCreate':
-        # Ensure at least one valid name component is provided for relatives
-        first = self.first_name.strip() if self.first_name else ""
-        last = self.last_name.strip() if self.last_name else ""
-        if not first and not last:
-            raise ValueError('At least one valid name (first_name or last_name) must be provided.')
-        return self
-
 class PersonUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
