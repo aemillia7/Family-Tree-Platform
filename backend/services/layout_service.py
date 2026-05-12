@@ -59,7 +59,7 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
     G = pygraphviz.AGraph(directed=True, strict=False, rankdir="TB")
     
     # Global attributes for compactness
-    G.graph_attr.update(nodesep="0.3", ranksep="0.5", splines="ortho")
+    G.graph_attr.update(nodesep="0.6", ranksep="0.8", splines="ortho")
     
     # Helper to handle both Dicts and Objects (SQLAlchemy models) safely
     def get_val(obj, key, default=None):
@@ -74,6 +74,42 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
         # since the backend only calculates geometric layout and the frontend handles text rendering.
         G.add_node(p_id, label="", shape="box", width="1.5", height="1.1")
     
+    # Adjacency Mapping & Cycle Detection (Pedigree Collapse)
+    adj: Dict[str, List[str]] = {}
+    
+    for fam in families:
+        fam_id = str(get_val(fam, 'entity_id', get_val(fam, 'id')))
+        p1_id = str(get_val(fam, 'partner1_id'))
+        p2_id = str(get_val(fam, 'partner2_id', None))
+        
+        if p1_id and p1_id != "None":
+            adj.setdefault(p1_id, []).append(fam_id)
+        if p2_id and p2_id != "None":
+            adj.setdefault(p2_id, []).append(fam_id)
+            
+    for cl in child_links:
+        fam_id = str(get_val(cl, 'family_id', get_val(cl, 'fam_id')))
+        child_id = str(get_val(cl, 'child_person_id', get_val(cl, 'child_id')))
+        adj.setdefault(fam_id, []).append(child_id)
+        
+    visited_state: Dict[str, int] = {}
+    back_edges = set()
+    
+    def dfs(node: str):
+        visited_state[node] = 1 # Visiting
+        for neighbor in adj.get(node, []):
+            state = visited_state.get(neighbor, 0)
+            if state == 1:
+                # Cycle detected
+                back_edges.add((node, neighbor))
+            elif state == 0:
+                dfs(neighbor)
+        visited_state[node] = 2 # Visited
+        
+    for node in list(adj.keys()):
+        if visited_state.get(node, 0) == 0:
+            dfs(node)
+
     added_edges_info = []
     network_edges: List[NetworkEdge] = []
 
@@ -86,26 +122,40 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
         G.add_node(fam_id, shape="point", width="0.01", height="0.01", label="")
 
         # Connect Partner 1 to family anchor
-        G.add_edge(p1_id, fam_id, style="invis", weight="10")
-        added_edges_info.append({
-            "source": p1_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id,
-            "metadata": get_val(fam, 'json_data', {}) 
-        })
-        # Connect Partner 2 to family anchor (if exists)
-        if p2_id and p2_id != "None":
-            G.add_edge(p2_id, fam_id, style="invis", weight="10")
+        if p1_id and p1_id != "None":
+            is_cycle = (p1_id, fam_id) in back_edges
+            # Cycle-breaking logic: setting constraint='false' prevents the cycle from impacting the hierarchical rank layout
+            constraint = "false" if is_cycle else "true"
+            weight = "0" if is_cycle else "10" 
+            G.add_edge(p1_id, fam_id, style="invis", weight=weight, constraint=constraint, is_cycle=str(is_cycle).lower())
             added_edges_info.append({
-                "source": p2_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id,
+                "source": p1_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id,
+                "is_cycle": is_cycle,
                 "metadata": get_val(fam, 'json_data', {}) 
             })
+            
+        # Connect Partner 2 to family anchor (if exists)
+        if p2_id and p2_id != "None":
+            is_cycle = (p2_id, fam_id) in back_edges
+            constraint = "false" if is_cycle else "true"
+            G.add_edge(p2_id, fam_id, style="invis", weight="10", constraint=constraint, is_cycle=str(is_cycle).lower())
+            added_edges_info.append({
+                "source": p2_id, "target": fam_id, "type": "MARRIED_TO", "fam_id": fam_id,
+                "is_cycle": is_cycle,
+                "metadata": get_val(fam, 'json_data', {}) 
+            })
+            
     # Add child links
     for cl in child_links:
         fam_id = str(get_val(cl, 'family_id', get_val(cl, 'fam_id')))
         child_id = str(get_val(cl, 'child_person_id', get_val(cl, 'child_id')))
 
-        G.add_edge(fam_id, child_id, weight="5")
+        is_cycle = (fam_id, child_id) in back_edges
+        constraint = "false" if is_cycle else "true"
+        G.add_edge(fam_id, child_id, weight="5", constraint=constraint, is_cycle=str(is_cycle).lower())
         added_edges_info.append({
             "source": fam_id, "target": child_id, "type": "CHILD_OF", "fam_id": fam_id,
+            "is_cycle": is_cycle,
             "metadata": {
                 "relationship_type": get_val(cl, 'relationship_type', 'Biological'),
                 "link_id": str(get_val(cl, 'entity_id', get_val(cl, 'id')))
@@ -130,7 +180,7 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
         coords = pos_str.split(',')
         x = float(coords[0]) * 1.333 if len(coords) >= 2 else 0.0
         # Invert Y-axis
-        y = max_y_px - (float(coords[1]) * 1.333) if len(coords) >= 2 else 0.0
+        y = (max_y_px + 20) - (float(coords[1]) * 1.333) if len(coords) >= 2 else 0.0
         
         json_data = get_val(p, 'json_data', {})
         
@@ -173,6 +223,7 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
             type=e_info["type"],
             points=points,
             fam_id=e_info["fam_id"],
+            is_cycle=e_info.get("is_cycle", False),
             metadata=e_info.get("metadata", {})
         ))
         

@@ -41,6 +41,7 @@ class NetworkEdge(BaseModel):
     type: str
     points: Optional[List[dict]] = None
     fam_id: Optional[str] = None
+    is_cycle: Optional[bool] = False
     metadata: Optional[dict] = None
 
 class NetworkResponse(BaseModel):
@@ -72,6 +73,9 @@ class PersonCreate(BaseModel):
         return self
 
 class RelativeCreate(BaseModel):
+
+    existing_person_id: Optional[str] = None
+
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     birth_date: Optional[str] = None

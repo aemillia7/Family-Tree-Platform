@@ -290,45 +290,75 @@ export default function NetworkGraph({
             const isHovered = activeFamId !== null && activeFamId === edge.fam_id;
             const isFaded = activeFamId !== null && !isHovered;
             const isMarriage = edge.type === 'MARRIED_TO';
+            const isCycle = edge.is_cycle === true;
+
+            // Detect cross-generational marriages (partners on different vertical ranks)
+            let isCrossGenerational = false;
+            if (isMarriage && edge.fam_id) {
+                const parents = familyParents.get(edge.fam_id) || [];
+                if (parents.length === 2) {
+                    const pA = nodes.find(n => n.id === parents[0]);
+                    const pB = nodes.find(n => n.id === parents[1]);
+                    // If vertical distance is significant, it breaks the horizontal line logic
+                    if (pA && pB && pA.y != null && pB.y != null) {
+                        if (Math.abs(pA.y - pB.y) > NODE_H / 2) {
+                            isCrossGenerational = true;
+                        }
+                    }
+                }
+            }
 
             let pathData = '';
 
-            if (isMarriage) {
-                // Draw horizontal line from person to the family anchor
+            // 1. COMPLEX ROUTING: Use backend coordinates for Cycles OR Cross-Generational Marriages
+            if ((isCycle || isCrossGenerational) && edge.points && edge.points.length > 0) {
+                pathData = `M ${edge.points[0].x} ${edge.points[0].y} ` + 
+                           edge.points.slice(1).map(p => `L ${p.x} ${p.y}`).join(' ');
+            } 
+            // 2. STANDARD MARRIAGE: Simple horizontal line
+            else if (isMarriage) {
                 const p1 = nodes.find(n => n.id === edge.source);
                 const anchor = edge.fam_id ? famAnchors.get(edge.fam_id) : undefined;
 
                 if (p1 && p1.x != null && anchor) {
-                    // Draw horizontal line exactly from the parent's center X to the anchor's X
                     pathData = `M ${p1.x} ${anchor.y} L ${anchor.x} ${anchor.y}`;
                 }
-            } else if (edge.type === 'CHILD_OF') {
-                // Draw orthogonal staircase for descendants
+            } 
+            // 3. STANDARD CHILD: Orthogonal staircase routing
+            else if (edge.type === 'CHILD_OF') {
                 const childNode = nodes.find(n => n.id === edge.target);
                 const anchor = edge.fam_id ? famAnchors.get(edge.fam_id) : undefined;
 
                 if (childNode && childNode.x != null && childNode.y != null && anchor && edge.fam_id) {
                     let startPath = '';
                     
-                    // Draw the vertical logic from the marriage center down to the bus only once per family
                     if (!drawnFamilyBus.has(edge.fam_id)) {
                         startPath = `M ${anchor.x} ${anchor.y} L ${anchor.x} ${anchor.busY} `;
                         drawnFamilyBus.add(edge.fam_id);
                     } else {
-                        // For subsequent children, just start drawing from the horizontal bus line
                         startPath = `M ${anchor.x} ${anchor.busY} `;
                     }
 
-                    // Move across to child X, then drop to child top border
                     pathData = `${startPath}L ${childNode.x} ${anchor.busY} L ${childNode.x} ${childNode.y - NODE_H / 2}`;
                 }
             }
 
             if (!pathData) return;
 
-            const strokeColor = isHovered ? C.brownLight : C.linkColor;
-            const strokeWidth = isMarriage ? (isHovered ? 8.5 : 7.5) : (isHovered ? 7.5 : 6.5);
+            let strokeColor = isHovered ? C.brownLight : C.linkColor;
+            let strokeWidth = isMarriage ? (isHovered ? 8.5 : 7.5) : (isHovered ? 7.5 : 6.5);
+            
+            const isSpecialEdge = isCycle || isCrossGenerational;
+
+            // Visual Styling for special edges (reduce width, mute color)
+            if (isSpecialEdge) {
+                strokeColor = isHovered ? '#8c7a6b' : '#6b5d52';
+                strokeWidth -= 1.5;
+            }
+
             const opacity = isFaded ? 0.15 : 0.85;
+            
+            const strokeDasharray = isSpecialEdge ? "6,4" : undefined;
 
             const pathElement = (
                 <g key={`edge-${i}`}
@@ -350,9 +380,10 @@ export default function NetworkGraph({
                 >
                     {/* Edge Halo to cleanly cut out intersecting lines */}
                     {!isFaded && (
-                        <path d={pathData} stroke="#f5e9cc" strokeWidth={strokeWidth + 4} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                        <path d={pathData} stroke="#f5e9cc" strokeWidth={strokeWidth + 4} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={strokeDasharray} />
                     )}
-                    <path d={pathData} stroke={strokeColor} strokeWidth={strokeWidth} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                    {/* Dashed lines represent cyclic relationships or pedigree collapse */}
+                    <path d={pathData} stroke={strokeColor} strokeWidth={strokeWidth} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={strokeDasharray} />
                     {/* Unsichtbare, breitere "Hitbox", die das Klicken auf Kanten drastisch erleichtert */}
                     <path d={pathData} stroke="transparent" strokeWidth={24} fill="none" strokeLinejoin="round" strokeLinecap="round" />
                 </g>
