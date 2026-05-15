@@ -3,6 +3,8 @@ from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy import or_, desc, func
 from datetime import datetime, timezone
 import uuid
+from uuid import UUID
+from typing import List
 import copy
 from fastapi import HTTPException
 from models import Person, Family, FamilyChildLink, User, Branch, TreePermission, Tree
@@ -252,6 +254,20 @@ def get_all_persons(db: Session, branch_id: str = None):
     # Order deterministically (surname, given name, gender) to ensure consistent graph layout 
     # across deep-copied branches without relying on mutable UUIDs
     return query.order_by(Person.entity_id.asc()).all()
+
+def get_all_persons_except_branch(db: Session, exclude_branch_id: str):
+    """Fetch all active persons excluding a specific branch."""
+    return db.query(Person).filter(
+        Person.is_active == True,
+        Person.branch_id != exclude_branch_id
+    ).order_by(Person.entity_id.asc()).all()
+
+def get_all_persons_except_tree(db: Session, exclude_tree_id: str):
+    """Fetch all active persons belonging to different trees (exclude all branches associated with the current tree_id)."""
+    return db.query(Person).join(Branch, Person.branch_id == Branch.id).filter(
+        Person.is_active == True,
+        Branch.tree_id != exclude_tree_id
+    ).order_by(Person.entity_id.asc()).all()
 
 def get_all_families(db: Session, branch_id: str = None):
     """Fetch all family relationships (edges) for the graph, optionally filtered by branch."""
@@ -629,3 +645,67 @@ def delete_tree_cascade(db: Session, tree_id: str):
     # 3. Delete the master tree record
     db.query(Tree).filter(Tree.id == tree_id).delete(synchronize_session=False)
     db.commit()
+
+def get_immediate_relatives(db: Session, entity_id: UUID, branch_id: UUID) -> List[Person]:
+    """
+    Traverses the graph topology to fetch all immediate relatives 
+    (spouses, parents, children) for a given person.
+    Returns a list of SQLAlchemy Person ORM models.
+    """
+    relative_ids = set()
+
+    # 1. Find all families where the person is a partner (fetches spouses and children)
+    families_as_partner = db.query(Family).filter(
+        Family.branch_id == branch_id,
+        Family.is_active == True,
+        or_(Family.partner1_id == entity_id, Family.partner2_id == entity_id)
+    ).all()
+
+    for fam in families_as_partner:
+        # Add the spouse
+        if fam.partner1_id and fam.partner1_id != entity_id:
+            relative_ids.add(fam.partner1_id)
+        if fam.partner2_id and fam.partner2_id != entity_id:
+            relative_ids.add(fam.partner2_id)
+
+        # Add the children of this marriage
+        children_links = db.query(FamilyChildLink).filter(
+            FamilyChildLink.family_id == fam.entity_id,
+            FamilyChildLink.is_active == True
+        ).all()
+        
+        for link in children_links:
+            relative_ids.add(link.child_person_id)
+
+    # 2. Find families where the person is a child (fetches parents)
+    links_as_child = db.query(FamilyChildLink).filter(
+        FamilyChildLink.child_person_id == entity_id,
+        FamilyChildLink.branch_id == branch_id,
+        FamilyChildLink.is_active == True
+    ).all()
+
+    for link in links_as_child:
+        parent_fam = db.query(Family).filter(Family.entity_id == link.family_id).first()
+        if parent_fam:
+            if parent_fam.partner1_id: 
+                relative_ids.add(parent_fam.partner1_id)
+            if parent_fam.partner2_id: 
+                relative_ids.add(parent_fam.partner2_id)
+
+    # 3. Fast-fail if no relatives exist
+    if not relative_ids:
+        return []
+
+    # 4. Fetch the actual Person records in one batch query
+    relatives = db.query(Person).filter(
+        Person.entity_id.in_(relative_ids),
+        Person.branch_id == branch_id,
+        Person.is_active == True
+    ).all()
+
+    return relatives
+def get_active_persons_by_branch(db: Session, branch_id: str):
+    return db.query(Person).filter(Person.branch_id == branch_id, Person.is_active == True).all()
+
+def get_active_persons_excluding_branch(db: Session, branch_id: str):
+    return db.query(Person).filter(Person.branch_id != branch_id, Person.is_active == True).all()

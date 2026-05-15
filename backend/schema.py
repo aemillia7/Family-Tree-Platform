@@ -198,3 +198,34 @@ class FamilyUpdate(BaseModel):
 
 class ChildLinkUpdate(BaseModel):
     relationship_type: Literal['Biological', 'Adopted', 'Stepchild', 'Foster']
+
+class MatchRequest(BaseModel):
+    """Payload sent by the frontend when a user clicks 'Find Relatives'."""
+    person_entity_id: UUID
+    source_branch_id: UUID
+    # Optional: If the user wants to search a specific tree, otherwise we search all.
+    target_branch_id: UUID = None 
+
+class MatchResult(BaseModel):
+    """The individual suggested match returned to the frontend."""
+    matched_entity_id: UUID
+    first_name: str
+    last_name: str
+    confidence_score: float
+    match_reasons: List[str] # e.g., ["Name Match", "Spouse Match"]
+
+class MatchResponse(BaseModel):
+    """The full list of suggestions."""
+    matches: List[MatchResult]
+
+class FullBranchMatchRequest(BaseModel):
+    """Request to match all active people in one branch against another."""
+    source_branch_id: UUID
+    target_branch_id: UUID
+
+class BulkMatchResponse(BaseModel):
+    """List of all discovered links between the two branches."""
+    matches: List[MatchResult]
+
+class DiscoveryRequest(BaseModel):
+    source_branch_id: UUID

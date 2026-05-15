@@ -24,3 +24,11 @@ httpx
 
 # --- Graph ---
 graphviz
+
+# --- Record Linkage ---
+pandas 
+numpy 
+networkx 
+faker 
+gecko-syndata
+jellyfish
