@@ -11,3 +11,7 @@ logs/
 *.log
 
 core
+
+
+# to ignore record linkage data 
+*.csv
