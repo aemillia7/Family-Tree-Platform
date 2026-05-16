@@ -8,10 +8,12 @@ type ActionsSidebarProps = {
     onInvite: () => void
     onMerge: () => void
     onUndo: () => void
+    onDiscover: () => void
     createBranchDisabled?: boolean
     inviteDisabled?: boolean
     mergeDisabled?: boolean
     undoDisabled?: boolean
+    isDiscoverDisabled?: boolean
 }
 
 export default function ActionsSidebar({
@@ -22,10 +24,12 @@ export default function ActionsSidebar({
     onInvite,
     onMerge,
     onUndo,
+    onDiscover,
     createBranchDisabled = false,
     inviteDisabled = false,
     mergeDisabled = false,
     undoDisabled = false,
+    isDiscoverDisabled = false,
 }: ActionsSidebarProps) {
 
     const actionButtonStyle = {
@@ -169,6 +173,10 @@ export default function ActionsSidebar({
                             label: 'Undo',
                             value: 'Revert the latest available action',
                         },
+                        {
+                            label: 'Discover Relatives',
+                            value: 'Find potential matches in other trees',
+                        },
                     ].map(row => (
                         <div
                             key={row.label}
@@ -275,6 +283,28 @@ export default function ActionsSidebar({
                         }}
                     >
                         ⟲ Undo
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            onDiscover()
+                            onClose()
+                        }}
+                        disabled={isDiscoverDisabled}
+                        style={{
+                            ...actionButtonStyle,
+                            ...(isDiscoverDisabled ? disabledStyle : {}),
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                        }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+                            stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                            <circle cx="5.5" cy="5.5" r="4" />
+                            <line x1="9" y1="9" x2="13" y2="13" />
+                        </svg>
+                        Discover Relatives
                     </button>
                 </div>
             </aside>

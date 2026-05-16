@@ -59,3 +59,10 @@ docker compose exec backend pytest
 docker exec -it family_tree_backend python populate_db.py
 ```
 
+### Populate Database Record Linkage:
+
+```bash
+docker exec -it family_tree_backend python record_linkage/import_synthetic_data.py
+```
+
+

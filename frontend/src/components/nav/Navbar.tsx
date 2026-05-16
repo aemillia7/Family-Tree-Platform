@@ -19,6 +19,7 @@ type Props = {
     onCreateBranchClick: () => void
     onMergeClick: () => void
     onUndo: () => void
+    onDiscoverClick: () => void
     onSearchSelect: (node: NetworkNode) => void
     onCreateTreeClick: () => void
     onLogout: () => void
@@ -38,6 +39,7 @@ export default function Navbar({
     onCreateBranchClick,
     onMergeClick,
     onUndo,
+    onDiscoverClick,
     onSearchSelect,
     onCreateTreeClick,
     onLogout,
@@ -187,10 +189,12 @@ export default function Navbar({
                 onInvite={() => setInviteOpen(true)}
                 onMerge={onMergeClick}
                 onUndo={onUndo}
+                onDiscover={onDiscoverClick}
                 createBranchDisabled={workspaces.length === 0}
                 inviteDisabled={!activeWorkspace}
                 mergeDisabled={workspaces.length === 0 || !activeBranchId}
                 undoDisabled={isLoading || !activeBranchId}
+                isDiscoverDisabled={!activeBranchId}
             />
 
         {activeWorkspace && (

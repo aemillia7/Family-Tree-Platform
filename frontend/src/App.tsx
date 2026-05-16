@@ -13,6 +13,8 @@ import MainContent from './components/layout/MainContent'
 import { useAuth } from './hooks/useAuth'
 import { useNetwork } from './hooks/useNetwork'
 import { useWorkspace } from './hooks/useWorkspace'
+import { useLinkage } from './hooks/useLinkage'
+import { DiscoveryModal } from './components/popups/DiscoveryModal'
 
 export default function App() {
     const [showSplash,       setShowSplash]       = useState(true)
@@ -28,6 +30,7 @@ export default function App() {
     const [branchType,       setBranchType]       = useState<'empty' | 'copy'>('copy')
     const [focusNodeId,      setFocusNodeId]      = useState<string | null>(null)
     const [showMerge,        setShowMerge]        = useState(false)
+    const [showDiscovery,    setShowDiscovery]    = useState(false)
     const [fitTreeSignal,    setFitTreeSignal]    = useState(0)
     const handleFitTreeView = () => {
         setFitTreeSignal(prev => prev + 1)
@@ -83,6 +86,21 @@ export default function App() {
         undo,
         editRelationship,
     } = useNetwork(authToken, activeBranchId)
+
+    const {
+        matches,
+        isLoading: isLinkageLoading,
+        error: linkageError,
+        runDiscovery
+    } = useLinkage(authToken)
+
+    // ── Open Discovery Modal ───────────────────────────────────────
+    const handleOpenDiscovery = () => {
+        setShowDiscovery(true)
+        if (activeBranchId) {
+            runDiscovery(activeBranchId)
+        }
+    }
 
     const isLoading = isWorkspaceLoading || isNetworkLoading
 
@@ -207,6 +225,7 @@ export default function App() {
                 onCreateBranchClick={() => setShowCreateBranch(true)}
                 onMergeClick={() => setShowMerge(true)}
                 onUndo={handleUndo}
+                onDiscoverClick={handleOpenDiscovery}
                 onSearchSelect={handleSearchSelect}
                 onCreateTreeClick={() => setShowCreateTree(true)}
                 onTreeClick={handleFitTreeView}
@@ -322,6 +341,17 @@ export default function App() {
                         setShowMerge(false)
                         setActiveBranchId(activeBranchId)
                     }}
+                />
+            )}
+
+            {/* Record Linkage / Discovery Modal */}
+            {showDiscovery && (
+                <DiscoveryModal
+                    matches={matches}
+                    isLoading={isLinkageLoading}
+                    error={linkageError}
+                    onClose={() => setShowDiscovery(false)}
+                    onRunDiscovery={() => activeBranchId && runDiscovery(activeBranchId)}
                 />
             )}
 

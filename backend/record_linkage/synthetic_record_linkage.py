@@ -55,19 +55,30 @@ from collections import deque
 # =====================================================================
 # 3. Graph Generation: Multi-Generational Trees
 # =====================================================================
-def generate_multiple_user_trees(master_df: pd.DataFrame, nx_graph: nx.Graph, num_users: int = 10, min_size: int = 50, max_size: int = 200) -> list[pd.DataFrame]:
+def generate_multiple_user_trees(master_df: pd.DataFrame, nx_graph: nx.Graph, num_users: int = 10, min_size: int = 50, max_size: int = 200, overlap_prob: float = 0.20) -> list[pd.DataFrame]:
     """
-    Samples N connected subtrees from the master graph to simulate N independent users.
-    Applies random Record Linkage noise to each user's tree to simulate real-world typing errors.
+    Samples N connected subtrees from the master graph.
+    Forces overlap by making subsequent users likely to start their search
+    inside a subgraph that another user has already explored.
     """
     all_nodes = list(nx_graph.nodes())
     user_trees = []
     
+    # Pool der bereits von irgendwem entdeckten Knoten
+    already_discovered_nodes = [] 
+    
     for i in range(num_users):
-        # 1. Pick a random starting point and grow a connected tree
-        start_node = int(rng.choice(all_nodes))
+        # Wenn es schon entdeckte Knoten gibt, starte mit X% Wahrscheinlichkeit dort!
+        if already_discovered_nodes and rng.random() < overlap_prob:
+            start_node = int(rng.choice(already_discovered_nodes))
+        else:
+            start_node = int(rng.choice(all_nodes))
+            
         target_size = rng.integers(min_size, max_size)
         subgraph_nodes = get_connected_subgraph(nx_graph, start_node, target_size)
+        
+        # Füge die neu entdeckten Knoten dem globalen Pool hinzu
+        already_discovered_nodes.extend(list(subgraph_nodes))
         
         user_df = master_df[master_df['id'].isin(subgraph_nodes)].copy()
         
@@ -76,7 +87,7 @@ def generate_multiple_user_trees(master_df: pd.DataFrame, nx_graph: nx.Graph, nu
         for col in ['parent_1_id', 'parent_2_id', 'spouse_id']:
             user_df[col] = user_df[col].apply(lambda x: x if pd.notna(x) and x in valid_nodes else None)
             
-        # 3. Apply individual noise (every user makes different typos)
+        # 3. Apply individual noise
         user_df = mutator.mutate_data_frame(
             user_df,
             [
@@ -85,7 +96,6 @@ def generate_multiple_user_trees(master_df: pd.DataFrame, nx_graph: nx.Graph, nu
             ]
         )
         
-        # Add random missing dates
         mask = rng.random(len(user_df)) < 0.05
         user_df.loc[mask, 'date_of_birth'] = np.nan
         

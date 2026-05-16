@@ -1,8 +1,8 @@
 // API Client Component
 // All HTTP communication with the backend lives here.
 
-const BASE_URL = 'http://193.219.42.55:8000'
-//const BASE_URL = 'http://localhost:8000'
+//const BASE_URL = 'http://193.219.42.55:8000'
+const BASE_URL = 'http://localhost:8000'
 
 export interface NetworkNode {
     id: string
@@ -300,6 +300,45 @@ export async function inviteUserToTree(
     if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.detail ?? 'Failed to invite user')
+    }
+
+    return res.json()
+}
+
+export interface DiscoveryRequest {
+    source_branch_id: string;
+}
+
+export interface MatchResult {
+    matched_entity_id: string;
+    first_name: string;
+    last_name: string;
+    confidence_score: number;
+    match_reasons: string[];
+}
+
+export interface MatchResponse {
+    matches: MatchResult[];
+}
+
+export async function discoverRelatives(
+    branchId: string,
+    token: string
+): Promise<MatchResponse> {
+    const payload: DiscoveryRequest = { source_branch_id: branchId }
+
+    const res = await fetch(`${BASE_URL}/api/linkage/discover`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+    })
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to discover relatives via Entity Resolution pipeline')
     }
 
     return res.json()
