@@ -75,7 +75,6 @@ def import_from_json(session, filepath):
     valid_password = "SecurePassword123!"
     hashed_pw = get_password_hash(valid_password)
     
-    # Create a dummy admin user (using a dummy hash for the prototype)
     admin_user = User(
         username="admin1", 
         email="admin@radvila-history.com", 
@@ -207,13 +206,6 @@ def import_from_json(session, filepath):
     )
     session.add(permission)
 
-    # Grant the real admin EDITOR access to the Radvila tree so they can also view it
-    admin_permission = TreePermission(
-        user_id=real_admin.id,
-        tree_id=master_tree.id,
-        role='EDITOR'
-    )
-    session.add(admin_permission)
     session.flush()
 
     # Finally, write everything to the database

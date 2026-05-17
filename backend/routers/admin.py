@@ -1,6 +1,7 @@
 # routers/admin.py
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+import os
 
 from database import get_db
 from models import User
@@ -62,3 +63,22 @@ def delete_user(
         logger.error(f"Failed to delete user {user_id}: {e}", exc_info=True)
         db.rollback()
         raise HTTPException(status_code=500, detail="Failed to delete user.")
+
+
+@router.get("/logs", status_code=200)
+def get_logs(current_user: User = Depends(require_admin)):
+    """
+    Returns the last 200 non-DEBUG lines of the backend log file.
+    Admin only.
+    """
+    log_path = "logs/app.log"
+    if not os.path.exists(log_path):
+        return {"lines": []}
+    with open(log_path, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    # Filter out DEBUG noise first, then take the last 200 meaningful lines
+    meaningful = [
+        line.rstrip("\n") for line in lines
+        if not line.startswith("[DEBUG")
+    ]
+    return {"lines": meaningful[-200:]}

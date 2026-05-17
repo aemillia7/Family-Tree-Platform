@@ -1,8 +1,9 @@
 // AdminPage.tsx
-// Admin management panel — shown immediately after an admin logs in.
+// Admin management panel - shown immediately after an admin logs in.
 // Displays all registered users with their tree/branch counts and allows deletion.
+// Also provides a log viewer tab for inspecting backend logs.
 import { useEffect, useState, useRef } from 'react'
-import { fetchAdminUsers, deleteAdminUser } from './api'
+import { fetchAdminUsers, deleteAdminUser, fetchAdminLogs } from './api'
 import type { AdminUser } from './api'
 import treeLogo from './assets/tree_logo.png'
 
@@ -20,6 +21,9 @@ const C = {
     sidebarMuted: '#7a6840',
 }
 
+type Tab = 'users' | 'logs'
+type LogLevel = 'ALL' | 'INFO' | 'WARNING' | 'ERROR'
+
 interface Props {
     username: string
     email: string
@@ -28,11 +32,21 @@ interface Props {
 }
 
 export default function AdminPage({ token, onLogout, username, email }: Props) {
+    // ── Tab state ──────────────────────────────────────────────────
+    const [activeTab, setActiveTab] = useState<Tab>('users')
+
     // ── Users state ────────────────────────────────────────────────
     const [users, setUsers] = useState<AdminUser[]>([])
     const [usersLoading, setUsersLoading] = useState(true)
     const [usersError, setUsersError] = useState<string | null>(null)
     const [deletingId, setDeletingId] = useState<string | null>(null)
+
+    // ── Logs state ─────────────────────────────────────────────────
+    const [logLines, setLogLines] = useState<string[]>([])
+    const [logsLoading, setLogsLoading] = useState(false)
+    const [logsError, setLogsError] = useState<string | null>(null)
+    const [logFilter, setLogFilter] = useState<LogLevel>('ALL')
+    const logsEndRef = useRef<HTMLDivElement>(null)
 
     // ── Account popup ──────────────────────────────────────────────
     const [showUserPopup, setShowUserPopup] = useState(false)
@@ -52,6 +66,31 @@ export default function AdminPage({ token, onLogout, username, email }: Props) {
     }
 
     useEffect(() => { loadUsers() }, [])
+
+    // ── Load logs when switching to logs tab ───────────────────────
+    const loadLogs = async () => {
+        try {
+            setLogsLoading(true)
+            setLogsError(null)
+            const data = await fetchAdminLogs(token)
+            setLogLines(data.lines)
+        } catch {
+            setLogsError('Failed to load logs.')
+        } finally {
+            setLogsLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        if (activeTab === 'logs') loadLogs()
+    }, [activeTab])
+
+    // ── Scroll to bottom of logs when loaded ──────────────────────
+    useEffect(() => {
+        if (activeTab === 'logs' && !logsLoading) {
+            logsEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+        }
+    }, [logLines, logsLoading])
 
     // ── Close popup when clicking outside ─────────────────────────
     useEffect(() => {
@@ -77,13 +116,26 @@ export default function AdminPage({ token, onLogout, username, email }: Props) {
         }
     }
 
+    // ── Filter log lines by level ──────────────────────────────────
+    const filteredLines = logFilter === 'ALL'
+        ? logLines
+        : logLines.filter(line => line.includes(`[${logFilter}|`))
+
+    // ── Log line colour by level ───────────────────────────────────
+    const logLineColor = (line: string): string => {
+        if (line.includes('[ERROR|'))   return '#e07070'
+        if (line.includes('[WARNING|')) return '#e0c060'
+        if (line.includes('[INFO|'))    return '#80c080'
+        return '#c0c8b8'
+    }
+
     return (
         <div style={{
             minHeight: '100vh',
             background: '#faf7f0',
             fontFamily: 'Georgia, serif',
         }}>
-            {/* ── Navbar — matches main app exactly ── */}
+            {/* ── Navbar ───────────────────── */}
             <div style={{
                 background: C.navBg,
                 flexShrink: 0,
@@ -96,7 +148,7 @@ export default function AdminPage({ token, onLogout, username, email }: Props) {
                 boxShadow: '0 3px 14px rgba(0,0,0,0.5)',
                 zIndex: 20,
             }}>
-                {/* ── Left: logo + app name (same as main Navbar) ── */}
+                {/* ── Left: logo + app name ─── */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginRight: 20 }}>
                     <div style={{
                         width: 40,
@@ -129,7 +181,6 @@ export default function AdminPage({ token, onLogout, username, email }: Props) {
                 {/* ── Right: user avatar + popup ── */}
                 <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
                     <div ref={userPopupRef} style={{ position: 'relative' }}>
-                        {/* Round avatar button — same as UserMenu in main app */}
                         <div
                             onClick={() => setShowUserPopup(v => !v)}
                             style={{
@@ -150,7 +201,7 @@ export default function AdminPage({ token, onLogout, username, email }: Props) {
                             {username.charAt(0).toUpperCase()}
                         </div>
 
-                        {/* Account popup — matches UserMenu popup exactly */}
+                        {/* Account popup ──────────── */}
                         {showUserPopup && (
                             <div style={{
                                 position: 'absolute',
@@ -237,124 +288,264 @@ export default function AdminPage({ token, onLogout, username, email }: Props) {
                 </div>
             </div>
 
+            {/* ── Tab bar ── */}
+            <div style={{
+                display: 'flex',
+                gap: 0,
+                borderBottom: `1px solid ${C.sidebarBorder}`,
+                background: '#fff',
+                padding: '0 40px',
+            }}>
+                {(['users', 'logs'] as Tab[]).map(tab => (
+                    <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab)}
+                        style={{
+                            padding: '14px 24px',
+                            background: 'none',
+                            border: 'none',
+                            borderBottom: activeTab === tab ? `2px solid ${C.goldDark}` : '2px solid transparent',
+                            color: activeTab === tab ? C.goldDark : C.sidebarMuted,
+                            fontWeight: activeTab === tab ? 700 : 400,
+                            fontSize: 14,
+                            fontFamily: 'Georgia, serif',
+                            cursor: 'pointer',
+                            marginBottom: -1,
+                            transition: 'color 0.15s',
+                        }}
+                    >
+                        {tab === 'users' ? 'User Management' : 'Logs'}
+                    </button>
+                ))}
+            </div>
+
             {/* ── Content ── */}
             <div style={{ padding: '36px 40px' }}>
-                <h2 style={{ color: '#5a3e1b', margin: '0 0 6px', fontWeight: 'normal', fontSize: 22 }}>
-                    User Management
-                </h2>
-                <p style={{ color: '#7a6840', margin: '0 0 28px', fontSize: 14 }}>
-                    All registered accounts. Deleting a user removes their branches and tree access.
-                </p>
 
-                {usersLoading && (
-                    <p style={{ color: '#888', fontStyle: 'italic' }}>Loading users…</p>
-                )}
+                {/* ── Users tab ── */}
+                {activeTab === 'users' && (
+                    <>
+                        <h2 style={{ color: '#5a3e1b', margin: '0 0 6px', fontWeight: 'normal', fontSize: 22 }}>
+                            User Management
+                        </h2>
+                        <p style={{ color: '#7a6840', margin: '0 0 28px', fontSize: 14 }}>
+                            All registered accounts. Deleting a user removes their branches and tree access.
+                        </p>
 
-                {usersError && (
-                    <p style={{ color: '#c0392b', background: '#fdf2f2', padding: '10px 14px', borderRadius: 7, border: '1px solid #f5c6cb' }}>
-                        {usersError}
-                    </p>
-                )}
+                        {usersLoading && (
+                            <p style={{ color: '#888', fontStyle: 'italic' }}>Loading users…</p>
+                        )}
 
-                {!usersLoading && !usersError && (
-                    <div style={{ overflowX: 'auto' }}>
-                        <table style={{
-                            width: '100%',
-                            borderCollapse: 'collapse',
-                            background: '#fff',
-                            borderRadius: 10,
-                            overflow: 'hidden',
-                            boxShadow: '0 2px 16px rgba(0,0,0,0.07)',
-                        }}>
-                            <thead>
-                                <tr style={{ background: '#5a3e1b' }}>
-                                    {/* All headers centered */}
-                                    {['Username', 'Email', 'Trees Owned', 'Branches', 'Joined', 'Role', ''].map(h => (
-                                        <th key={h} style={{
-                                            padding: '13px 18px',
-                                            textAlign: 'center',
-                                            color: '#f5ead0',
-                                            fontWeight: 'normal',
-                                            fontSize: 13,
-                                            letterSpacing: '0.04em',
-                                            whiteSpace: 'nowrap',
-                                        }}>
-                                            {h}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {users.length === 0 && (
-                                    <tr>
-                                        <td colSpan={7} style={{ padding: '24px 18px', color: '#aaa', fontStyle: 'italic', textAlign: 'center' }}>
-                                            No users found.
-                                        </td>
-                                    </tr>
-                                )}
-                                {users.map((user, i) => (
-                                    <tr key={user.id} style={{
-                                        background: i % 2 === 0 ? '#fff' : '#faf7f0',
-                                        borderBottom: '1px solid #ede8dd',
-                                    }}>
-                                        <td style={{ padding: '12px 18px', color: '#3a2a10', fontWeight: 600, textAlign: 'center' }}>
-                                            {user.username}
-                                        </td>
-                                        <td style={{ padding: '12px 18px', color: '#5a4020', fontSize: 14, textAlign: 'center' }}>
-                                            {user.email}
-                                        </td>
-                                        <td style={{ padding: '12px 18px', textAlign: 'center', color: '#3a2a10' }}>
-                                            {user.tree_count}
-                                        </td>
-                                        <td style={{ padding: '12px 18px', textAlign: 'center', color: '#3a2a10' }}>
-                                            {user.branch_count}
-                                        </td>
-                                        <td style={{ padding: '12px 18px', color: '#888', fontSize: 13, whiteSpace: 'nowrap', textAlign: 'center' }}>
-                                            {user.created_at
-                                                ? new Date(user.created_at).toLocaleDateString()
-                                                : '—'}
-                                        </td>
-                                        <td style={{ padding: '12px 18px', textAlign: 'center' }}>
-                                            <span style={{
-                                                background: user.is_admin ? '#5a3e1b' : '#e8e0cc',
-                                                color: user.is_admin ? '#f5ead0' : '#7a6040',
-                                                padding: '3px 11px',
-                                                borderRadius: 12,
-                                                fontSize: 12,
-                                                letterSpacing: '0.03em',
+                        {usersError && (
+                            <p style={{ color: '#c0392b', background: '#fdf2f2', padding: '10px 14px', borderRadius: 7, border: '1px solid #f5c6cb' }}>
+                                {usersError}
+                            </p>
+                        )}
+
+                        {!usersLoading && !usersError && (
+                            <div style={{ overflowX: 'auto' }}>
+                                <table style={{
+                                    width: '100%',
+                                    borderCollapse: 'collapse',
+                                    background: '#fff',
+                                    borderRadius: 10,
+                                    overflow: 'hidden',
+                                    boxShadow: '0 2px 16px rgba(0,0,0,0.07)',
+                                }}>
+                                    <thead>
+                                        <tr style={{ background: '#5a3e1b' }}>
+                                            {/* All headers centered */}
+                                            {['Username', 'Email', 'Trees Owned', 'Branches', 'Joined', 'Role', ''].map(h => (
+                                                <th key={h} style={{
+                                                    padding: '13px 18px',
+                                                    textAlign: 'center',
+                                                    color: '#f5ead0',
+                                                    fontWeight: 'normal',
+                                                    fontSize: 13,
+                                                    letterSpacing: '0.04em',
+                                                    whiteSpace: 'nowrap',
+                                                }}>
+                                                    {h}
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {users.length === 0 && (
+                                            <tr>
+                                                <td colSpan={7} style={{ padding: '24px 18px', color: '#aaa', fontStyle: 'italic', textAlign: 'center' }}>
+                                                    No users found.
+                                                </td>
+                                            </tr>
+                                        )}
+                                        {users.map((user, i) => (
+                                            <tr key={user.id} style={{
+                                                background: i % 2 === 0 ? '#fff' : '#faf7f0',
+                                                borderBottom: '1px solid #ede8dd',
                                             }}>
-                                                {user.is_admin ? 'Admin' : 'User'}
-                                            </span>
-                                        </td>
-                                        <td style={{ padding: '12px 18px', textAlign: 'center' }}>
-                                            {/* Admins cannot be deleted from this panel */}
-                                            {!user.is_admin && (
-                                                <button
-                                                    disabled={deletingId === user.id}
-                                                    onClick={() => handleDelete(user)}
-                                                    style={{
-                                                        padding: '6px 16px',
-                                                        background: deletingId === user.id ? '#e8a0a0' : '#c0392b',
-                                                        color: '#fff',
-                                                        border: 'none',
-                                                        borderRadius: 6,
-                                                        cursor: deletingId === user.id ? 'not-allowed' : 'pointer',
-                                                        fontSize: 13,
-                                                        fontFamily: 'Georgia, serif',
-                                                        opacity: deletingId === user.id ? 0.7 : 1,
-                                                        whiteSpace: 'nowrap',
-                                                    }}
-                                                >
-                                                    {deletingId === user.id ? 'Deleting…' : 'Delete'}
-                                                </button>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                                <td style={{ padding: '12px 18px', color: '#3a2a10', fontWeight: 600, textAlign: 'center' }}>
+                                                    {user.username}
+                                                </td>
+                                                <td style={{ padding: '12px 18px', color: '#5a4020', fontSize: 14, textAlign: 'center' }}>
+                                                    {user.email}
+                                                </td>
+                                                <td style={{ padding: '12px 18px', textAlign: 'center', color: '#3a2a10' }}>
+                                                    {user.tree_count}
+                                                </td>
+                                                <td style={{ padding: '12px 18px', textAlign: 'center', color: '#3a2a10' }}>
+                                                    {user.branch_count}
+                                                </td>
+                                                <td style={{ padding: '12px 18px', color: '#888', fontSize: 13, whiteSpace: 'nowrap', textAlign: 'center' }}>
+                                                    {user.created_at
+                                                        ? new Date(user.created_at).toLocaleDateString()
+                                                        : '—'}
+                                                </td>
+                                                <td style={{ padding: '12px 18px', textAlign: 'center' }}>
+                                                    <span style={{
+                                                        background: user.is_admin ? '#5a3e1b' : '#e8e0cc',
+                                                        color: user.is_admin ? '#f5ead0' : '#7a6040',
+                                                        padding: '3px 11px',
+                                                        borderRadius: 12,
+                                                        fontSize: 12,
+                                                        letterSpacing: '0.03em',
+                                                    }}>
+                                                        {user.is_admin ? 'Admin' : 'User'}
+                                                    </span>
+                                                </td>
+                                                <td style={{ padding: '12px 18px', textAlign: 'center' }}>
+                                                    {/* Admins cannot be deleted from this panel */}
+                                                    {!user.is_admin && (
+                                                        <button
+                                                            disabled={deletingId === user.id}
+                                                            onClick={() => handleDelete(user)}
+                                                            style={{
+                                                                padding: '6px 16px',
+                                                                background: deletingId === user.id ? '#e8a0a0' : '#c0392b',
+                                                                color: '#fff',
+                                                                border: 'none',
+                                                                borderRadius: 6,
+                                                                cursor: deletingId === user.id ? 'not-allowed' : 'pointer',
+                                                                fontSize: 13,
+                                                                fontFamily: 'Georgia, serif',
+                                                                opacity: deletingId === user.id ? 0.7 : 1,
+                                                                whiteSpace: 'nowrap',
+                                                            }}
+                                                        >
+                                                            {deletingId === user.id ? 'Deleting…' : 'Delete'}
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </>
                 )}
+
+                {/* ── Logs tab ── */}
+                {activeTab === 'logs' && (
+                    <>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+                            <div>
+                                <h2 style={{ color: '#5a3e1b', margin: '0 0 4px', fontWeight: 'normal', fontSize: 22 }}>
+                                    Backend Logs
+                                </h2>
+                                <p style={{ color: '#7a6840', margin: 0, fontSize: 14 }}>
+                                    Last 200 lines from the server log file.
+                                </p>
+                            </div>
+
+                            {/* ── Controls ── */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                {/* Level filter */}
+                                <select
+                                    value={logFilter}
+                                    onChange={e => setLogFilter(e.target.value as LogLevel)}
+                                    style={{
+                                        padding: '7px 12px',
+                                        borderRadius: 6,
+                                        border: `1px solid ${C.sidebarBorder}`,
+                                        background: '#fff',
+                                        color: C.text,
+                                        fontSize: 13,
+                                        fontFamily: 'Georgia, serif',
+                                        cursor: 'pointer',
+                                        outline: 'none',
+                                    }}
+                                >
+                                    <option value="ALL">All levels</option>
+                                    <option value="INFO">INFO</option>
+                                    <option value="WARNING">WARNING</option>
+                                    <option value="ERROR">ERROR</option>
+                                </select>
+
+                                {/* Refresh button */}
+                                <button
+                                    onClick={loadLogs}
+                                    disabled={logsLoading}
+                                    style={{
+                                        padding: '7px 16px',
+                                        borderRadius: 6,
+                                        border: `1px solid ${C.sidebarBorder}`,
+                                        background: C.goldDark,
+                                        color: '#fff',
+                                        fontSize: 13,
+                                        fontFamily: 'Georgia, serif',
+                                        cursor: logsLoading ? 'not-allowed' : 'pointer',
+                                        opacity: logsLoading ? 0.6 : 1,
+                                    }}
+                                >
+                                    {logsLoading ? 'Loading…' : '↻ Refresh'}
+                                </button>
+                            </div>
+                        </div>
+
+                        {logsError && (
+                            <p style={{ color: '#c0392b', background: '#fdf2f2', padding: '10px 14px', borderRadius: 7, border: '1px solid #f5c6cb' }}>
+                                {logsError}
+                            </p>
+                        )}
+
+                        {/* ── Log output box ── */}
+                        <div style={{
+                            background: '#1a1e1a',
+                            borderRadius: 10,
+                            padding: '18px 20px',
+                            boxShadow: '0 2px 16px rgba(0,0,0,0.15)',
+                            height: '60vh',
+                            overflowY: 'auto',
+                            border: '1px solid #2a3a2a',
+                        }}>
+                            {logsLoading && (
+                                <p style={{ color: '#80a070', fontStyle: 'italic', margin: 0 }}>Loading logs…</p>
+                            )}
+
+                            {!logsLoading && filteredLines.length === 0 && (
+                                <p style={{ color: '#666', fontStyle: 'italic', margin: 0 }}>No log entries found.</p>
+                            )}
+
+                            {!logsLoading && filteredLines.map((line, i) => (
+                                <div key={i} style={{
+                                    fontFamily: 'monospace',
+                                    fontSize: 12,
+                                    color: logLineColor(line),
+                                    lineHeight: 1.7,
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-all',
+                                    borderBottom: '1px solid rgba(255,255,255,0.03)',
+                                    padding: '1px 0',
+                                }}>
+                                    {line}
+                                </div>
+                            ))}
+                            {/* Scroll anchor */}
+                            <div ref={logsEndRef} />
+                        </div>
+                    </>
+                )}
+
             </div>
         </div>
     )

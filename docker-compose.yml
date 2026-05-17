@@ -15,7 +15,7 @@ services:
   backend:
     build: ./backend
     container_name: family_tree_backend
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload --reload-exclude 'logs/*'
     volumes:
       - ./backend:/app
     ports:
