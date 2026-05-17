@@ -1,8 +1,8 @@
 // API Client Component
 // All HTTP communication with the backend lives here.
 
-const BASE_URL = 'http://193.219.42.55:8000'
-//const BASE_URL = 'http://localhost:8000'
+//const BASE_URL = 'http://193.219.42.55:8000'
+const BASE_URL = 'http://localhost:8000'
 
 export interface NetworkNode {
     id: string
@@ -77,15 +77,33 @@ export function isUnknown(node: NetworkNode): boolean {
     return node.label === '__unknown__'
 }
 
-export async function login(email: string, password: string): Promise<string> {
+export interface LoginResponse {
+    access_token: string
+    is_admin: boolean
+    user_id: string
+    status: string
+    message: string
+    token_type: string
+}
+
+export interface AdminUser {
+    id: string
+    username: string
+    email: string
+    is_admin: boolean
+    created_at: string
+    tree_count: number
+    branch_count: number
+}
+
+export async function login(email: string, password: string): Promise<LoginResponse> {
     const res = await fetch(`${BASE_URL}/login/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
     })
     if (!res.ok) throw new Error('Login failed')
-    const data = await res.json()
-    return data.access_token
+    return res.json()
 }
 
 export async function register(
@@ -303,4 +321,22 @@ export async function inviteUserToTree(
     }
 
     return res.json()
+}
+
+// ── Admin API functions ────────────────────────────────────────────
+
+export async function fetchAdminUsers(token: string): Promise<AdminUser[]> {
+    const res = await fetch(`${BASE_URL}/admin/users`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+    })
+    if (!res.ok) throw new Error('Failed to fetch users')
+    return res.json()
+}
+
+export async function deleteAdminUser(userId: string, token: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/admin/users/${userId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+    })
+    if (!res.ok) throw new Error('Failed to delete user')
 }

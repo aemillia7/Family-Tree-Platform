@@ -31,7 +31,8 @@ def login_user(user_data: UserLogin, db: Session = Depends(get_db)):
         "message": "Login successful",
         "user_id": str(user.id),
         "access_token": access_token,
-        "token_type": "bearer"
+        "token_type": "bearer",
+        "is_admin": user.is_admin,
     }
 
 @router.post("/register/", status_code=status.HTTP_201_CREATED)

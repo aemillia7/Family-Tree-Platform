@@ -7,22 +7,25 @@ export function useAuth(onClearAppState: () => void) {
     const [authToken, setAuthToken] = useState<string | null>(() => sessionStorage.getItem('authToken'))
     const [authEmail, setAuthEmail] = useState<string>(() => sessionStorage.getItem('authEmail') || '')
     const [authUsername, setAuthUsername] = useState<string>(() => sessionStorage.getItem('authUsername') || '')
-    
+    const [isAdmin, setIsAdmin] = useState<boolean>(() => sessionStorage.getItem('isAdmin') === 'true')
+
     const [authMode, setAuthMode] = useState<AuthMode>('login')
 
     const handleLogin = async (email: string, password: string) => {
         onClearAppState()
 
-        const token = await login(email, password)
+        const response = await login(email, password)
         const username = email.split('@')[0]
 
-        sessionStorage.setItem('authToken', token)
+        sessionStorage.setItem('authToken', response.access_token)
         sessionStorage.setItem('authEmail', email)
         sessionStorage.setItem('authUsername', username)
+        sessionStorage.setItem('isAdmin', String(response.is_admin))
 
-        setAuthToken(token)
+        setAuthToken(response.access_token)
         setAuthEmail(email)
         setAuthUsername(username)
+        setIsAdmin(response.is_admin)
     }
 
     const handleRegister = async (
@@ -33,15 +36,17 @@ export function useAuth(onClearAppState: () => void) {
         onClearAppState()
 
         await register(username, email, password)
-        const token = await login(email, password)
+        const response = await login(email, password)
 
-        sessionStorage.setItem('authToken', token)
+        sessionStorage.setItem('authToken', response.access_token)
         sessionStorage.setItem('authEmail', email)
         sessionStorage.setItem('authUsername', username)
+        sessionStorage.setItem('isAdmin', String(response.is_admin))
 
-        setAuthToken(token)
+        setAuthToken(response.access_token)
         setAuthEmail(email)
         setAuthUsername(username)
+        setIsAdmin(response.is_admin)
     }
 
     const handleLogout = () => {
@@ -50,16 +55,19 @@ export function useAuth(onClearAppState: () => void) {
         sessionStorage.removeItem('authToken')
         sessionStorage.removeItem('authEmail')
         sessionStorage.removeItem('authUsername')
+        sessionStorage.removeItem('isAdmin')
 
         setAuthToken(null)
         setAuthEmail('')
         setAuthUsername('')
+        setIsAdmin(false)
     }
 
     return {
         authToken,
         authEmail,
         authUsername,
+        isAdmin,
         authMode,
         setAuthMode,
         setAuthUsername,

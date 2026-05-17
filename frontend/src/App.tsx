@@ -10,6 +10,7 @@ import CreateBranchPopup from './components/popups/CreateBranchPopup'
 import MergeModal from './components/nav/MergeModal'
 import Navbar from './components/nav/Navbar'
 import MainContent from './components/layout/MainContent'
+import AdminPage from './AdminPage'
 import { useAuth } from './hooks/useAuth'
 import { useNetwork } from './hooks/useNetwork'
 import { useWorkspace } from './hooks/useWorkspace'
@@ -57,6 +58,7 @@ export default function App() {
         authToken,
         authEmail,
         authUsername,
+        isAdmin,
         authMode,
         setAuthMode,
         handleLogin,
@@ -85,6 +87,11 @@ export default function App() {
     } = useNetwork(authToken, activeBranchId)
 
     const isLoading = isWorkspaceLoading || isNetworkLoading
+
+    // ── Admin redirect ─────────────────────────────────────────────
+    if (authToken && isAdmin) {
+        return <AdminPage token={authToken} onLogout={handleLogout} username={authUsername} email={authEmail} />
+    }
 
     // ── Search select ──────────────────────────────────────────────
     const handleSearchSelect = (node: NetworkNode) => {

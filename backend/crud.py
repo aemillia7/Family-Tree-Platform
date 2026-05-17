@@ -704,8 +704,62 @@ def get_immediate_relatives(db: Session, entity_id: UUID, branch_id: UUID) -> Li
     ).all()
 
     return relatives
+
 def get_active_persons_by_branch(db: Session, branch_id: str):
     return db.query(Person).filter(Person.branch_id == branch_id, Person.is_active == True).all()
 
 def get_active_persons_excluding_branch(db: Session, branch_id: str):
     return db.query(Person).filter(Person.branch_id != branch_id, Person.is_active == True).all()
+
+
+# --- Admin ---
+
+def get_all_users_with_stats(db: Session):
+    """
+    Returns all users with a count of their owned trees and branches.
+    Used by the admin management panel.
+    """
+    users = db.query(User).order_by(User.created_at.desc()).all()
+    result = []
+    for user in users:
+        # Count trees where this user is OWNER
+        tree_count = (
+            db.query(TreePermission)
+            .filter(TreePermission.user_id == user.id, TreePermission.role == 'OWNER')
+            .count()
+        )
+        # Count branches directly owned by this user
+        branch_count = (
+            db.query(Branch)
+            .filter(Branch.owner_id == user.id)
+            .count()
+        )
+        result.append({
+            "id": str(user.id),
+            "username": user.username,
+            "email": user.email,
+            "is_admin": user.is_admin,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+            "tree_count": tree_count,
+            "branch_count": branch_count,
+        })
+    return result
+
+
+def delete_user_cascade(db: Session, user_id: str):
+    """
+    Deletes a user and removes all their tree permissions.
+    Branches are preserved but their owner_id is set to NULL.
+    Trees and genealogical data are kept intact for other users.
+    """
+    # 1. Nullify owner_id on all branches owned by this user
+    db.query(Branch).filter(Branch.owner_id == user_id).update(
+        {"owner_id": None}, synchronize_session=False
+    )
+
+    # 2. Remove all tree permissions for this user
+    db.query(TreePermission).filter(TreePermission.user_id == user_id).delete(synchronize_session=False)
+
+    # 3. Delete the user record
+    db.query(User).filter(User.id == user_id).delete(synchronize_session=False)
+    db.commit()
