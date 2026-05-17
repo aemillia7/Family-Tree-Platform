@@ -646,6 +646,45 @@ def delete_tree_cascade(db: Session, tree_id: str):
     db.query(Tree).filter(Tree.id == tree_id).delete(synchronize_session=False)
     db.commit()
 
+def clear_branch(db: Session, branch_id: str, transaction_id: uuid.UUID = None):
+    """
+    Clears all graph data from a branch without deleting the branch itself.
+    Uses soft-delete so the action can be undone.
+    """
+    now = datetime.now(timezone.utc)
+
+    persons = db.query(Person).filter(
+        Person.branch_id == branch_id,
+        Person.is_active == True
+    ).all()
+
+    links = db.query(FamilyChildLink).filter(
+        FamilyChildLink.branch_id == branch_id,
+        FamilyChildLink.is_active == True
+    ).all()
+
+    families = db.query(Family).filter(
+        Family.branch_id == branch_id,
+        Family.is_active == True
+    ).all()
+
+    for person in persons:
+        person.transaction_id = transaction_id
+        person.is_active = False
+        person.valid_to = now
+
+    for link in links:
+        link.transaction_id = transaction_id
+        link.is_active = False
+        link.valid_to = now
+
+    for family in families:
+        family.transaction_id = transaction_id
+        family.is_active = False
+        family.valid_to = now
+
+    db.commit()
+    
 def get_immediate_relatives(db: Session, entity_id: UUID, branch_id: UUID) -> List[Person]:
     """
     Traverses the graph topology to fetch all immediate relatives 

@@ -24,6 +24,7 @@ export interface NetworkEdge {
     points?: { x: number; y: number }[]
     fam_id?: string
     metadata?: Record<string, any>;
+    is_cycle?: boolean
 }
 
 export interface NetworkData {
@@ -239,6 +240,71 @@ export async function createBranch(
     })
     if (!res.ok) throw new Error('Failed to create branch')
     return res.json()
+}
+
+export async function deleteBranch(
+    treeId: string,
+    branchId: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(
+        `${BASE_URL}/api/trees/${treeId}/branches/${branchId}`,
+        {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+            },
+        }
+    )
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to delete branch')
+    }
+}
+
+export async function clearBranch(
+    treeId: string,
+    branchId: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(
+        `${BASE_URL}/api/trees/${treeId}/branches/${branchId}/clear`,
+        {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+            },
+        }
+    )
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to clear branch')
+    }
+}
+
+export async function deleteTree(
+    treeId: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(
+        `${BASE_URL}/api/trees/${treeId}`,
+        {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+            },
+        }
+    )
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to delete tree')
+    }
 }
 
 export async function undoLastChange(

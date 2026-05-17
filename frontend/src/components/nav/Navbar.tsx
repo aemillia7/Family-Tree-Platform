@@ -19,6 +19,9 @@ type Props = {
     onCreateBranchClick: () => void
     onMergeClick: () => void
     onUndo: () => void
+    onDeleteBranch: () => void
+    onClearBranch: () => void
+    onDeleteTree: () => void
     onSearchSelect: (node: NetworkNode) => void
     onCreateTreeClick: () => void
     onLogout: () => void
@@ -38,6 +41,9 @@ export default function Navbar({
     onCreateBranchClick,
     onMergeClick,
     onUndo,
+    onDeleteBranch,
+    onClearBranch,
+    onDeleteTree,
     onSearchSelect,
     onCreateTreeClick,
     onLogout,
@@ -48,6 +54,10 @@ export default function Navbar({
 
     const activeWorkspace = workspaces.find(ws =>
         ws.branches.some(b => b.id === activeBranchId)
+    )
+
+    const activeBranch = activeWorkspace?.branches.find(
+        b => b.id === activeBranchId
     )
 
     return (
@@ -187,10 +197,19 @@ export default function Navbar({
                 onInvite={() => setInviteOpen(true)}
                 onMerge={onMergeClick}
                 onUndo={onUndo}
+                onDeleteBranch={onDeleteBranch}
+                onClearBranch={onClearBranch}
+                onDeleteTree={onDeleteTree}
                 createBranchDisabled={workspaces.length === 0}
                 inviteDisabled={!activeWorkspace}
                 mergeDisabled={workspaces.length === 0 || !activeBranchId}
                 undoDisabled={isLoading || !activeBranchId}
+                deleteBranchDisabled={
+                    !activeBranch ||
+                    ['main', 'master'].includes(activeBranch.name.toLowerCase())
+                }
+                clearBranchDisabled={!activeBranch}
+                deleteTreeDisabled={!activeWorkspace}
             />
 
         {activeWorkspace && (

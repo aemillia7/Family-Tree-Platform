@@ -159,9 +159,6 @@ export default function NetworkGraph({
         const node = nodes.find(n => n.id === focusNodeId);
         if (node == null || node.x == null || node.y == null) return;
 
-            const nodeX = node.x;
-            const nodeY = node.y;
-
         prevFocusRef.current = focusNodeId;
 
         requestAnimationFrame(() => {
@@ -574,7 +571,7 @@ export default function NetworkGraph({
                     position: 'absolute', inset: 0, display: 'flex', 
                     flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: C.brown 
                 }}>
-                    <div style={{ fontSize: 50 }}>🌱</div>
+                    <div style={{ fontSize: 50 }}>✚</div>
                     <div style={{ fontSize: 20, fontFamily: 'Georgia, serif', marginBottom: 16 }}>Your tree is empty</div>
                     <button
                         onMouseDown={e => e.stopPropagation()}

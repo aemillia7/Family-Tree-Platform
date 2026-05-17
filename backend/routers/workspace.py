@@ -351,6 +351,24 @@ def delete_workspace_branch(
     Deletes a specific branch. 
     Requires the current user to be the OWNER of the parent tree (or a global admin).
     """
+
+    branch = crud.get_branch(db, branch_id)
+
+    if not branch:
+        raise HTTPException(status_code=404, detail="Branch not found.")
+
+    if str(branch.tree_id) != str(tree_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Branch does not belong to this tree."
+        )
+
+    if branch.name.lower() in ["main", "master"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Main branch cannot be deleted. Use clear branch instead."
+        )
+
     # 1. Verify that the user has OWNER privileges for this tree
     permission = crud.get_tree_permission(db, tree_id, str(current_user.id))
     if not current_user.is_admin and (not permission or permission.role != 'OWNER'):
@@ -372,6 +390,47 @@ def delete_workspace_branch(
             detail="Failed to delete the branch due to a server error."
         )
 
+@router.delete("/trees/{tree_id}/branches/{branch_id}/clear", status_code=status.HTTP_200_OK)
+def clear_workspace_branch(
+    tree_id: str,
+    branch_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Clears all data from a branch without deleting the branch itself.
+    """
+
+    branch = crud.get_branch(db, branch_id)
+
+    if not branch:
+        raise HTTPException(status_code=404, detail="Branch not found.")
+
+    if str(branch.tree_id) != str(tree_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Branch does not belong to this tree."
+        )
+
+    permission = crud.get_tree_permission(db, tree_id, str(current_user.id))
+    if not current_user.is_admin and (not permission or permission.role not in ['OWNER', 'EDITOR']):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the tree owner, editor or admin can clear branches."
+        )
+
+    try:
+        tx_id = uuid.uuid4()
+        crud.clear_branch(db, branch_id, transaction_id=tx_id)
+        logger.info(f"User '{current_user.username}' cleared branch '{branch_id}' from tree '{tree_id}'")
+        return {"status": "success", "message": f"Branch {branch_id} successfully cleared."}
+    except Exception as e:
+        logger.error(f"Failed to clear branch {branch_id}: {e}", exc_info=True)
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to clear the branch due to a server error."
+        )
 
 @router.delete("/trees/{tree_id}", status_code=status.HTTP_200_OK)
 def delete_workspace_tree(
