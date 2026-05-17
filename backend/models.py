@@ -81,7 +81,7 @@ class Branch(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tree_id = Column(UUID(as_uuid=True), ForeignKey('tree.id'), nullable=False)
-    owner_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
+    owner_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=True)
     
     name = Column(String(100), nullable=False) # e.g., 'master', 'johns_proposal'
     is_merged = Column(Boolean, default=False, nullable=False)

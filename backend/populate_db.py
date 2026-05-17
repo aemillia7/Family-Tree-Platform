@@ -60,12 +60,24 @@ def import_from_json(session, filepath):
     # --- 1. SET UP THE REQUIRED HIERARCHY (USER -> TREE -> BRANCH) ---
     logger.info("Setting up System User, Tree, and Branch...")
 
+    # --- Admin account (has full admin panel access) ---
+    admin_hashed_pw = get_password_hash("SecurePassword123!")
+    real_admin = User(
+        username="admin",
+        email="admin@admin.com",
+        hashed_password=admin_hashed_pw,
+        is_admin=True,
+    )
+    session.add(real_admin)
+    session.flush()
+
+    # --- Tree data owner account (owns the Radvila tree, regular user for testing) ---
     valid_password = "SecurePassword123!"
     hashed_pw = get_password_hash(valid_password)
     
     # Create a dummy admin user (using a dummy hash for the prototype)
     admin_user = User(
-        username="admin", 
+        username="admin1", 
         email="admin@radvila-history.com", 
         hashed_password=hashed_pw
     )
@@ -194,6 +206,14 @@ def import_from_json(session, filepath):
     role='OWNER'
     )
     session.add(permission)
+
+    # Grant the real admin EDITOR access to the Radvila tree so they can also view it
+    admin_permission = TreePermission(
+        user_id=real_admin.id,
+        tree_id=master_tree.id,
+        role='EDITOR'
+    )
+    session.add(admin_permission)
     session.flush()
 
     # Finally, write everything to the database
