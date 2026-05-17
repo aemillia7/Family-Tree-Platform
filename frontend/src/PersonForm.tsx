@@ -413,10 +413,10 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                 first_name: form.first_name,
                 last_name:  form.last_name,
                 birth_date: birthYear,
+                death_date: deathYear,
+                birth_date_estimated: form.birth_date_estimated,
+                death_date_estimated: form.death_date_estimated,
                 gender:     form.gender,
-                details: {
-                    death_date: deathYear,
-                },
             })
             setMsg('✓ Updated!')
             setTimeout(onClose, 900)
@@ -755,8 +755,22 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                 {[
                     { label: 'First Name',    value: firstName },
                     { label: 'Last Name',     value: lastName },
-                    { label: 'Date of Birth', value: unknown ? '—' : (node.birth_year || '—') },
-                    { label: 'Date of Death', value: unknown ? '—' : (node.death_year || '—') },
+                    {
+                        label: 'Date of Birth',
+                        value: unknown
+                        ? '—'
+                        : node.birth_year
+                        ? `${node.birth_date_estimated ? 'c. ' : ''}${node.birth_year}`
+                        : '—'
+                    },
+                    {
+                        label: 'Date of Death',
+                        value: unknown
+                        ? '—'
+                        : node.death_year
+                        ? `${node.death_date_estimated ? 'c. ' : ''}${node.death_year}`
+                        : '—'
+                    },
                 ].map(row => (
                     <div key={row.label} style={{ padding: '10px 0', borderBottom: `1px solid ${C.sidebarBorder}` }}>
                         <div style={{ fontSize: 10, color: C.sidebarMuted, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, marginBottom: 3 }}>
