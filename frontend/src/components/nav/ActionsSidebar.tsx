@@ -8,6 +8,12 @@ type ActionsSidebarProps = {
     onInvite: () => void
     onMerge: () => void
     onUndo: () => void
+    onDeleteTree: () => void
+    onDeleteBranch: () => void
+    onClearBranch: () => void
+    deleteBranchDisabled?: boolean
+    deleteTreeDisabled?: boolean
+    clearBranchDisabled?: boolean
     createBranchDisabled?: boolean
     inviteDisabled?: boolean
     mergeDisabled?: boolean
@@ -22,6 +28,12 @@ export default function ActionsSidebar({
     onInvite,
     onMerge,
     onUndo,
+    onDeleteTree,
+    onDeleteBranch,
+    onClearBranch,
+    deleteBranchDisabled = false,
+    deleteTreeDisabled = false,
+    clearBranchDisabled = false,
     createBranchDisabled = false,
     inviteDisabled = false,
     mergeDisabled = false,
@@ -169,6 +181,18 @@ export default function ActionsSidebar({
                             label: 'Undo',
                             value: 'Revert the latest available action',
                         },
+                        {
+                            label: 'Clear Branch',
+                            value: 'Remove all data from the current branch without deleting the branch',
+                        },
+                        {
+                            label: 'Delete Branch',
+                            value: 'Delete the current branch if it is not the main branch',
+                        },
+                        {
+                            label: 'Delete Tree',
+                            value: 'Delete the entire tree and all related branches',
+                        },
                     ].map(row => (
                         <div
                             key={row.label}
@@ -275,6 +299,48 @@ export default function ActionsSidebar({
                         }}
                     >
                         ⟲ Undo
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            onClearBranch()
+                            onClose()
+                        }}
+                        disabled={clearBranchDisabled}
+                        style={{
+                            ...actionButtonStyle,
+                            ...(clearBranchDisabled ? disabledStyle : {}),
+                        }}
+                    >
+                        ↺ Clear Branch
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            onDeleteBranch()
+                            onClose()
+                        }}
+                        disabled={deleteBranchDisabled}
+                        style={{
+                            ...actionButtonStyle,
+                            ...(deleteBranchDisabled ? disabledStyle : {}),
+                        }}
+                    >
+                        − Delete Branch
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            onDeleteTree()
+                            onClose()
+                        }}
+                        disabled={deleteTreeDisabled}
+                        style={{
+                            ...actionButtonStyle,
+                            ...(deleteTreeDisabled ? disabledStyle : {}),
+                        }}
+                    >
+                        🗑 Delete Tree
                     </button>
                 </div>
             </aside>

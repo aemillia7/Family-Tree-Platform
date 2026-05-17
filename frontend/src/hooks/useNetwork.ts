@@ -112,6 +112,7 @@ export function useNetwork(authToken: string | null, activeBranchId: string | nu
     return {
         networkData,
         isNetworkLoading,
+        reloadNetwork: loadGraph,
         addPerson,
         editPerson,
         deletePersonById,

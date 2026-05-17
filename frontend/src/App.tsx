@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import './App.css'
 import { AddMemberPopup, EditPersonPopup, EditRelationshipPopup } from './PersonForm'
+import { deleteBranch, deleteTree, clearBranch } from './api'
 import type { NetworkNode, NetworkEdge } from './api'
 import LoginPage from './LoginPage'
 import treeLogo from './assets/tree_logo.png'
@@ -73,11 +74,13 @@ export default function App() {
         isWorkspaceLoading,
         createTreeWorkspace,
         createBranchWorkspace,
+        reloadWorkspaces,
     } = useWorkspace(authToken)
 
     const {
         networkData,
         isNetworkLoading,
+        reloadNetwork,
         addPerson,
         editPerson,
         deletePersonById,
@@ -164,6 +167,61 @@ export default function App() {
         await undo()
     }
 
+    const handleDeleteBranch = async () => {
+    if (!activeWorkspace || !activeBranchId || !authToken) return
+
+    if (!confirm('Are you sure you want to delete this branch?')) return
+
+    try {
+        const nextBranch =
+            activeWorkspace.branches.find(
+                branch =>
+                    branch.id !== activeBranchId &&
+                    ['main', 'master'].includes(branch.name.toLowerCase())
+            ) ??
+            activeWorkspace.branches.find(branch => branch.id !== activeBranchId)
+
+        await deleteBranch(activeWorkspace.id, activeBranchId, authToken)
+        await reloadWorkspaces(nextBranch?.id ?? null)
+    } catch (err: any) {
+        console.error('Failed to delete branch:', err)
+        alert('Error: ' + err.message)
+    }
+}
+
+    const handleClearBranch = async () => {
+        if (!activeWorkspace || !activeBranchId || !authToken) return
+
+        if (!confirm('Are you sure you want to clear this branch?')) return
+
+        try {
+            await clearBranch(activeWorkspace.id, activeBranchId, authToken)
+            await reloadWorkspaces(activeBranchId)
+            await reloadNetwork()
+        } catch (err: any) {
+            console.error('Failed to clear branch:', err)
+            alert('Error: ' + err.message)
+        }
+    }
+
+    const handleDeleteTree = async () => {
+        if (!activeWorkspace || !authToken) return
+
+        if (!confirm('Are you sure you want to delete this tree?')) return
+
+        try {
+            await deleteTree(activeWorkspace.id, authToken)
+            await reloadWorkspaces(null)
+        } catch (err: any) {
+            console.error('Failed to delete tree:', err)
+            alert('Error: ' + err.message)
+        }
+    }
+
+    const activeWorkspace = workspaces.find(workspace =>
+        workspace.branches.some(branch => branch.id === activeBranchId)
+    )
+
     const selectedNode: NetworkNode | null = networkData.nodes.find(n => n.id === selectedId) ?? null
 
     if (showSplash) {
@@ -214,6 +272,9 @@ export default function App() {
                 onCreateBranchClick={() => setShowCreateBranch(true)}
                 onMergeClick={() => setShowMerge(true)}
                 onUndo={handleUndo}
+                onDeleteBranch={handleDeleteBranch}
+                onClearBranch={handleClearBranch}
+                onDeleteTree={handleDeleteTree}
                 onSearchSelect={handleSearchSelect}
                 onCreateTreeClick={() => setShowCreateTree(true)}
                 onTreeClick={handleFitTreeView}
