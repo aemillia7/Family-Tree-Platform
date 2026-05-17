@@ -21,6 +21,8 @@ class NetworkNode(BaseModel):
     death_date: Optional[str] = None
     birth_year: Optional[str] = None
     death_year: Optional[str] = None
+    birth_date_estimated: Optional[bool] = False
+    death_date_estimated: Optional[bool] = False
     birth_place: Optional[str] = None
     death_place: Optional[str] = None
     gender: Optional[str] = None
@@ -53,6 +55,8 @@ class PersonCreate(BaseModel):
     last_name: Optional[str] = None
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
+    birth_date_estimated: Optional[bool] = False
+    death_date_estimated: Optional[bool] = False
     birth_place: Optional[str] = None
     death_place: Optional[str] = None
     gender: str
@@ -80,6 +84,8 @@ class RelativeCreate(BaseModel):
     last_name: Optional[str] = None
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
+    birth_date_estimated: Optional[bool] = False
+    death_date_estimated: Optional[bool] = False
     birth_place: Optional[str] = None
     death_place: Optional[str] = None
     gender: str
@@ -101,6 +107,8 @@ class PersonUpdate(BaseModel):
     last_name: Optional[str] = None
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
+    birth_date_estimated: Optional[bool] = None
+    death_date_estimated: Optional[bool] = None
     birth_place: Optional[str] = None
     death_place: Optional[str] = None
     gender: Optional[str] = None

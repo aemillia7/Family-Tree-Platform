@@ -44,6 +44,8 @@ interface AddMemberProps {
         last_name: string
         birth_date: string | null
         death_date?: string | null
+        birth_date_estimated?: boolean
+        death_date_estimated?: boolean
         gender: string
         branch_id: string
         relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
@@ -60,6 +62,8 @@ interface AddMemberFormState {
     last_name: string
     birth_year: string
     death_year: string
+    birth_date_estimated: boolean
+    death_date_estimated: boolean
     gender: string
     relationship: 'spouse' | 'child' | 'parent' | 'sibling' | 'half_sibling'
     shared_parent_id?: string
@@ -71,8 +75,16 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
     const isFirstPerson = !anchorNode
 
     const [form, setForm] = useState<AddMemberFormState>({
-        existing_person_id: '', first_name: '', last_name: '', birth_year: '', death_year: '',
-        gender: 'Male', relationship: 'child', child_type: 'Biological',
+        existing_person_id: '',
+        first_name: '',
+        last_name: '',
+        birth_year: '',
+        death_year: '',
+        birth_date_estimated: false,
+        death_date_estimated: false,
+        gender: 'Male',
+        relationship: 'child',
+        child_type: 'Biological',
     })
     const [msg,  setMsg]  = useState('')
     const [busy, setBusy] = useState(false)
@@ -152,6 +164,8 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                 last_name:    form.last_name,
                 birth_date:   birthYear,
                 death_date:   deathYear,
+                birth_date_estimated: form.birth_date_estimated,
+                death_date_estimated: form.death_date_estimated,
                 gender:       form.gender,
                 branch_id:    activeBranchId,
                 relationship: isFirstPerson ? 'child' : form.relationship,
@@ -265,12 +279,50 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                             onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
 
                         <label style={lbl}>Date of Birth</label>
-                        <input style={inp} type="date" value={form.birth_year}
-                            onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))} />
+                        <input
+                            style={inp}
+                            type="text"
+                            placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
+                            value={form.birth_year}
+                            onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))}
+                        />
+
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                        <input
+                            type="checkbox"
+                            checked={form.birth_date_estimated}
+                            onChange={e =>
+                            setForm(f => ({
+                            ...f,
+                            birth_date_estimated: e.target.checked
+                            }))
+                        }
+                        />
+                            Circa
+                        </label>
 
                         <label style={lbl}>Date of Death</label>
-                        <input style={inp} type="date" value={form.death_year}
-                            onChange={e => setForm(f => ({ ...f, death_year: e.target.value }))} />
+                        <input
+                            style={inp}
+                            type="text"
+                            placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
+                            value={form.death_year}
+                            onChange={e => setForm(f => ({ ...f, death_year: e.target.value }))}
+                        />
+
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                        <input
+                            type="checkbox"
+                            checked={form.death_date_estimated}
+                            onChange={e =>
+                            setForm(f => ({
+                            ...f,
+                            death_date_estimated: e.target.checked
+                            }))
+                            }
+                        />
+                            Circa
+                        </label>
 
                         <label style={lbl}>Gender</label>
                         <select style={inp} value={form.gender}
@@ -316,6 +368,8 @@ interface EditPersonProps {
         last_name: string
         birth_date: string | null
         death_date?: string | null
+        birth_date_estimated?: boolean
+        death_date_estimated?: boolean
         gender: string
         details?: Record<string, any>
     }) => Promise<void>
@@ -328,6 +382,8 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
         last_name:  isUnknown(node) ? '' : (node.last_name ?? ''),
         birth_year: node.birth_year ?? '',
         death_year: node.death_year ?? '',
+        birth_date_estimated: node.birth_date_estimated ?? false,
+        death_date_estimated: node.death_date_estimated ?? false,
         gender:     node.gender ?? 'Other',
     })
     const [msg,  setMsg]  = useState('')
@@ -396,12 +452,49 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                     onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
 
                 <label style={lbl}>Date of Birth</label>
-                <input style={inp} type="date" value={form.birth_year}
-                    onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))} />
+                <input
+                    style={inp}
+                    type="text"
+                    placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
+                    value={form.birth_year}
+                    onChange={e => setForm(f => ({ ...f, birth_year: e.target.value }))}
+                />
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                <input
+                    type="checkbox"
+                    checked={form.birth_date_estimated}
+                    onChange={e =>
+                    setForm(f => ({
+                    ...f,
+                    birth_date_estimated: e.target.checked
+                    }))
+                }
+                />
+                    Circa
+                </label>
 
                 <label style={lbl}>Date of Death</label>
-                <input style={inp} type="date" value={form.death_year}
-                    onChange={e => setForm(f => ({ ...f, death_year: e.target.value }))} />
+                <input
+                    style={inp}
+                    type="text"
+                    placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
+                    value={form.death_year}
+                    onChange={e => setForm(f => ({ ...f, death_year: e.target.value }))}
+                />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                <input
+                    type="checkbox"
+                    checked={form.death_date_estimated}
+                    onChange={e =>
+                    setForm(f => ({
+                        ...f,
+                    death_date_estimated: e.target.checked
+                    }))
+                    }
+                />
+                    Circa
+                </label>
 
                 <label style={lbl}>Gender</label>
                 <select style={inp} value={form.gender}

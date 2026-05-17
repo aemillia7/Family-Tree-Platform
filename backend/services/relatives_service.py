@@ -184,6 +184,8 @@ def process_new_relative(db: Session, target_id: str, relative_data: RelativeCre
                 branch_id=branch_uuid,
                 birth_date=relative_data.birth_date,
                 death_date=relative_data.death_date,
+                birth_date_estimated=relative_data.birth_date_estimated,
+                death_date_estimated=relative_data.death_date_estimated,
                 birth_place=relative_data.birth_place,
                 death_place=relative_data.death_place,
                 transaction_id=transaction_id

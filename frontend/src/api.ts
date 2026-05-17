@@ -11,6 +11,8 @@ export interface NetworkNode {
     last_name?: string
     birth_year?: string
     death_year?: string
+    birth_date_estimated?: boolean
+    death_date_estimated?: boolean
     gender?: string
     bio?: string
     x?: number

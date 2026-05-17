@@ -62,6 +62,8 @@ def create_person(db: Session, person: PersonCreate, transaction_id: uuid.UUID =
         json_data={
             "birth_date": person.birth_date,
             "death_date": person.death_date,
+            "birth_date_estimated": person.birth_date_estimated,
+            "death_date_estimated": person.death_date_estimated,
             "birth_place": person.birth_place,
             "death_place": person.death_place
         }
@@ -97,7 +99,11 @@ def update_person(db: Session, person_id: str, person_data: PersonUpdate, transa
         current_json["birth_place"] = person_data.birth_place
     if person_data.death_place is not None:
         current_json["death_place"] = person_data.death_place
-        
+    if person_data.birth_date_estimated is not None:
+        current_json["birth_date_estimated"] = person_data.birth_date_estimated
+    if person_data.death_date_estimated is not None:
+        current_json["death_date_estimated"] = person_data.death_date_estimated
+
     if person_data.details is not None:
         current_json.update(person_data.details)
 
@@ -169,6 +175,8 @@ def create_person_record(
     branch_id: uuid.UUID, 
     birth_date: str = None, 
     death_date: str = None,
+    birth_date_estimated: bool = False,
+    death_date_estimated: bool = False,
     birth_place: str = None,
     death_place: str = None,
     transaction_id: uuid.UUID = None
@@ -183,6 +191,8 @@ def create_person_record(
         json_data={
             "birth_date": birth_date, 
             "death_date": death_date,
+            "birth_date_estimated": birth_date_estimated,
+            "death_date_estimated": death_date_estimated,
             "birth_place": birth_place,
             "death_place": death_place
         }

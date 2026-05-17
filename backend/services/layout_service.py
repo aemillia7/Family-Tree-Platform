@@ -206,6 +206,8 @@ def calculate_layout(persons: List[Any], families: List[Any], child_links: List[
             death_date=death_date,
             birth_year=birth_date,
             death_year=death_date,
+            birth_date_estimated=json_data.get('birth_date_estimated', False),
+            death_date_estimated=json_data.get('death_date_estimated', False),
             x=round(x, 2),
             y=round(y, 2)
         ))
