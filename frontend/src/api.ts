@@ -340,3 +340,11 @@ export async function deleteAdminUser(userId: string, token: string): Promise<vo
     })
     if (!res.ok) throw new Error('Failed to delete user')
 }
+
+export async function fetchAdminLogs(token: string): Promise<{ lines: string[] }> {
+    const res = await fetch(`${BASE_URL}/admin/logs`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+    })
+    if (!res.ok) throw new Error('Failed to fetch logs')
+    return res.json()
+}

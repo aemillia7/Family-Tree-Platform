@@ -43,6 +43,7 @@ def update_family_metadata(
     # 3. Execute SCD2 update
     try:
         updated_family = crud.update_family(db, family_id, family_data, transaction_id=tx_id)
+        logger.info(f"User '{current_user.username}' updated family metadata (id={family_id})")
         return {"status": "success", "json_data": updated_family.json_data}
     except Exception as e:
         logger.error(f"Failed to update family (id={family_id}): {e}", exc_info=True)
@@ -73,6 +74,7 @@ def update_child_link_type(
     # 3. Execute SCD2 update
     try:
         updated_link = crud.update_family_child_link(db, link_id, link_data, transaction_id=tx_id)
+        logger.info(f"User '{current_user.username}' updated child link (id={link_id}) to type '{updated_link.relationship_type}'")
         return {"status": "success", "relationship_type": updated_link.relationship_type}
     except Exception as e:
         logger.error(f"Failed to update child link (id={link_id}): {e}", exc_info=True)
@@ -175,6 +177,7 @@ def create_new_tree(
         # Explicitly fetch branches to fulfill the WorkspaceRead schema perfectly 
         branches = crud.get_branches_by_tree(db, str(new_tree.id))
         
+        logger.info(f"User '{current_user.username}' created tree '{new_tree.name}'")
         return {
             "id": new_tree.id,
             "name": new_tree.name,
@@ -214,6 +217,7 @@ def create_new_branch(
         
     try:
         new_branch = create_branch(db, branch, str(tree_id), str(current_user.id))
+        logger.info(f"User '{current_user.username}' created branch '{new_branch.name}' in tree '{tree_id}'")
         return new_branch
     except Exception as e:
         raise HTTPException(
@@ -258,6 +262,7 @@ def grant_tree_permission(
     # 3. Upsert the permission
     try:
         crud.upsert_tree_permission(db, tree_id, str(target_user.id), permission_data.role)
+        logger.info(f"User '{current_user.username}' granted '{permission_data.role}' access to '{permission_data.email}' on tree '{tree_id}'")
         return {"status": "success", "message": f"Successfully granted {permission_data.role} access to {permission_data.email}"}
     except Exception as e:
         db.rollback()
@@ -304,6 +309,7 @@ def revoke_tree_permission(
     # 3. Remove the permission record
     try:
         crud.remove_tree_permission(db, tree_id, str(target_user.id))
+        logger.info(f"User '{current_user.username}' revoked access for '{target_email}' on tree '{tree_id}'")
         return {"status": "success", "message": f"Successfully revoked access for {target_email}"}
     except Exception as e:
         db.rollback()
@@ -325,6 +331,7 @@ def undo_last_change(
     
     try:
         crud.undo_last_transaction(db, branch_id)
+        logger.info(f"User '{current_user.username}' undid last action on branch '{branch_id}'")
         return {"status": "success", "message": "Last action undone successfully."}
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
@@ -355,6 +362,7 @@ def delete_workspace_branch(
     # 2. Execute cascading deletion
     try:
         crud.delete_branch_cascade(db, branch_id)
+        logger.info(f"User '{current_user.username}' deleted branch '{branch_id}' from tree '{tree_id}'")
         return {"status": "success", "message": f"Branch {branch_id} successfully deleted."}
     except Exception as e:
         logger.error(f"Failed to delete branch {branch_id}: {e}", exc_info=True)
@@ -386,6 +394,7 @@ def delete_workspace_tree(
     # 2. Execute full cascading deletion
     try:
         crud.delete_tree_cascade(db, tree_id)
+        logger.info(f"User '{current_user.username}' deleted tree '{tree_id}'")
         return {"status": "success", "message": f"Tree {tree_id} successfully deleted."}
     except Exception as e:
         logger.error(f"Failed to delete tree {tree_id}: {e}", exc_info=True)

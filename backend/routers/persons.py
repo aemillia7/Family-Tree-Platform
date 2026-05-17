@@ -29,6 +29,7 @@ def create_person(
     try:
         new_person = crud.create_person(db, person, transaction_id=tx_id)
         full_name = f"{new_person.given_name} {new_person.surname}"
+        logger.info(f"User '{current_user.username}' created person '{full_name}' in branch '{person.branch_id}'")
         return {"status": "success", "id": str(new_person.entity_id), "name": full_name}
     except Exception as e:
         logger.error(f"Failed to create person: {e}", exc_info=True)
@@ -56,6 +57,7 @@ def create_relative(
     try:
         new_person = relatives_service.process_new_relative(db, target_id, relative_data, transaction_id=tx_id)
         full_name = f"{new_person.given_name} {new_person.surname}"
+        logger.info(f"User '{current_user.username}' added relative '{full_name}' ({relative_data.relationship}) linked to person '{target_id}'")
         return {"status": "success", "id": str(new_person.entity_id), "name": full_name}
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
@@ -84,7 +86,8 @@ def update_person(
 
     # 3. Execute update
     try:
-        updated_person = crud.update_person(db, person_id, person_data, transaction_id = tx_id)
+        updated_person = crud.update_person(db, person_id, person_data, transaction_id=tx_id)
+        logger.info(f"User '{current_user.username}' updated person '{person_id}'")
         return updated_person
     except Exception as e:
         logger.error(f"Failed to update person (id={person_id}): {e}", exc_info=True)
@@ -109,6 +112,7 @@ def anonymise_person(
 
     try:
         crud.anonymise_person(db, person, transaction_id=tx_id)
+        logger.info(f"User '{current_user.username}' anonymised person '{person_id}'")
         return {"status": "success", "message": f"Person {person_id} has been anonymised."}
     except Exception as e:
         logger.error(f"Failed to anonymise person (id={person_id}): {e}", exc_info=True)
@@ -133,6 +137,7 @@ def delete_person(
 
     try:
         crud.soft_delete_person(db, person, tx_id)
+        logger.info(f"User '{current_user.username}' deleted person '{person_id}'")
         return {"status": "success", "message": f"Person {person_id} has been deactivated."}
     except Exception as e:
         logger.error(f"Failed to deactivate person (id={person_id}): {e}", exc_info=True)

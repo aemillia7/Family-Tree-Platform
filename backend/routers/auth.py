@@ -22,6 +22,7 @@ def login_user(user_data: UserLogin, db: Session = Depends(get_db)):
     )
     
     if not user or not verify_password(user_data.password, user.hashed_password):
+        logger.warning(f"Failed login attempt for email '{user_data.email}'")
         raise credentials_exception
     
     access_token = create_access_token(data={"sub": str(user.id)})
@@ -44,7 +45,7 @@ def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
         new_user = crud.create_user(db, user_data, hashed_pw)
         return {"status": "success", "user_id": str(new_user.id)}
     except Exception as e:
-        logger.error(f"Failed to register user (email={user_data.email}): {e}", exc_info=True)
+        logger.error(f"Failed to register user (email={user_data.email}): {type(e).__name__}")
         db.rollback()
         raise HTTPException(
             status_code=400, 
