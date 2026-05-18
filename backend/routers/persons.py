@@ -31,10 +31,13 @@ def create_person(
         full_name = f"{new_person.given_name} {new_person.surname}"
         logger.info(f"User '{current_user.username}' created person '{full_name}' in branch '{person.branch_id}'")
         return {"status": "success", "id": str(new_person.entity_id), "name": full_name}
+    except ValueError as ve:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         logger.error(f"Failed to create person: {e}", exc_info=True)
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to create person.")
 
 # routers/persons.py
 @router.post("/{target_id}/relatives", status_code=status.HTTP_201_CREATED)
@@ -89,10 +92,13 @@ def update_person(
         updated_person = crud.update_person(db, person_id, person_data, transaction_id=tx_id)
         logger.info(f"User '{current_user.username}' updated person '{person_id}'")
         return updated_person
+    except ValueError as ve:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         logger.error(f"Failed to update person (id={person_id}): {e}", exc_info=True)
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update person.")
+        raise HTTPException(status_code=500, detail="Failed to update person.")
 
 @router.post("/{person_id}/anonymise", status_code=status.HTTP_200_OK)
 def anonymise_person(
