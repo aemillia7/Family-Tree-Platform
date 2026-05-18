@@ -95,8 +95,15 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         if user_id is None:
             raise credentials_exception
             
+    except jwt.ExpiredSignatureError:
+        # Return a distinct message so the frontend can handle token expiration
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     except jwt.PyJWTError:
-        # Catch expired tokens or manipulated tokens
+        # Catch all other token errors
         raise credentials_exception
         
     # Look up the user in the database

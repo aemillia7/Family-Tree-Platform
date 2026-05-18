@@ -391,6 +391,29 @@ export async function inviteUserToTree(
     return res.json()
 }
 
+export async function changePassword(
+    currentPassword: string,
+    newPassword: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(`${BASE_URL}/auth/change-password`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword,
+        }),
+    })
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to change password')
+    }
+}
+
 // ── Admin API functions ────────────────────────────────────────────
 
 export async function fetchAdminUsers(token: string): Promise<AdminUser[]> {
