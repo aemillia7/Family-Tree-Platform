@@ -165,9 +165,19 @@ export async function createPerson(
         body: JSON.stringify(payload),
     })
     if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
+    const data = await res.json().catch(() => ({}))
+
+    if (Array.isArray(data.detail)) {
+        throw new Error(
+            data.detail
+            .map((e: any) => String(e.msg).replace(/^Value error,\s*/i, ''))
+            .join('\n')
+        )
+    }
+
         throw new Error(data.detail ?? 'Failed to create person')
     }
+
     return res.json()
 }
 
@@ -184,10 +194,21 @@ export async function updatePerson(
         },
         body: JSON.stringify(payload),
     })
+
     if (!res.ok) {
         const data = await res.json().catch(() => ({}))
+
+        if (Array.isArray(data.detail)) {
+            throw new Error(
+                data.detail
+                .map((e: any) => String(e.msg).replace(/^Value error,\s*/i, ''))
+                .join('\n')
+            )
+        }
+
         throw new Error(data.detail ?? 'Failed to update person')
     }
+
     return res.json()
 }
 

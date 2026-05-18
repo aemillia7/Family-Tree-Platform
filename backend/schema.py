@@ -10,6 +10,26 @@ def validate_fuzzy_date_format(v: Optional[str]) -> Optional[str]:
         raise ValueError('Invalid format. Use YYYY, YYYY-MM, or YYYY-MM-DD')
     return v
 
+MAX_AGE = 120
+
+def extract_year(value: Optional[str]) -> Optional[int]:
+    if not value:
+        return None
+
+    match = re.search(r"\d{4}", value)
+    return int(match.group()) if match else None
+
+def validate_lifespan(birth_date: Optional[str], death_date: Optional[str]) -> None:
+    birth_year = extract_year(birth_date)
+    death_year = extract_year(death_date)
+
+    if birth_year and death_year:
+        if death_year < birth_year:
+            raise ValueError("Death date cannot be before birth date.")
+
+        if death_year - birth_year > MAX_AGE:
+            raise ValueError(f"The person cannot be older than {MAX_AGE} years.")
+
 # --- Pydantic Models for Response Structure ---
 class NetworkNode(BaseModel):
     id: str
@@ -68,6 +88,7 @@ class PersonCreate(BaseModel):
 
     @model_validator(mode='after')
     def check_at_least_one_name(self) -> 'PersonCreate':
+        validate_lifespan(self.birth_date, self.death_date)
         # Ensure at least one name component contains visible characters
         first = self.first_name.strip() if self.first_name else ""
         last = self.last_name.strip() if self.last_name else ""
@@ -101,6 +122,11 @@ class RelativeCreate(BaseModel):
     def check_dates(cls, v):
         return validate_fuzzy_date_format(v)
 
+    @model_validator(mode='after')
+    def validate_age(self) -> 'RelativeCreate':
+        validate_lifespan(self.birth_date, self.death_date)
+        return self
+        
 class PersonUpdate(BaseModel):
     first_name: Optional[str] = Field(None, max_length=100)
     last_name: Optional[str] = Field(None, max_length=100)
@@ -120,13 +146,14 @@ class PersonUpdate(BaseModel):
 
     @model_validator(mode='after')
     def check_names_if_provided(self) -> 'PersonUpdate':
-        # For partial updates (PATCH), both fields might be None (meaning no change).
-        # We only throw an error if the user explicitly sends empty strings for BOTH fields.
+        validate_lifespan(self.birth_date, self.death_date)
+
         if self.first_name is not None and self.last_name is not None:
             first = self.first_name.strip() if self.first_name else ""
             last = self.last_name.strip() if self.last_name else ""
             if not first and not last:
                 raise ValueError('Cannot remove both names. At least one must remain.')
+
         return self
 
 class UserCreate(BaseModel):

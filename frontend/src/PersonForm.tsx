@@ -284,10 +284,26 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                 child_type:   isFirstPerson ? undefined : form.child_type,
             })
             setMsg('✓ Saved!')
-            setTimeout(onClose, 900)
-        } catch (err: any) { setMsg(err?.message ?? 'Error - try again.') }
-        finally { setBusy(false) }
-    }
+                setTimeout(onClose, 900)
+            } catch (err: any) {
+                const detail = err?.response?.data?.detail
+
+                let message = 'Error - try again.'
+
+            if (Array.isArray(detail)) {
+                message = detail
+                    .map((e: any) => String(e.msg).replace(/^Value error,\s*/i, ''))
+                    .join('\n')    } else if (typeof detail === 'string') {
+                message = detail
+            } else if (err?.message) {
+                message = err.message
+            }
+
+            setMsg(message)
+            } finally {
+                setBusy(false)
+            }
+}
 
     return (
         <div style={{
@@ -533,13 +549,31 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                 death_date_estimated: form.death_date_estimated,
                 gender:     form.gender,
             })
+
             setMsg('✓ Updated!')
             setTimeout(onClose, 900)
+
         } catch (err: any) {
-            setMsg(err?.message ?? 'Error — try again.')
+            const detail = err?.response?.data?.detail
+
+            let message = 'Error — try again.'
+
+        if (Array.isArray(detail)) {
+            message = detail
+            .map((e: any) => String(e.msg).replace(/^Value error,\s*/i, ''))
+            .join('\n')
+        } else if (typeof detail === 'string') {
+            message = detail
+        } else if (err?.message) {
+            message = err.message
         }
-        finally { setBusy(false) }
+
+        setMsg(message)
+
+    } finally {
+        setBusy(false)
     }
+}
 
     return (
         <div style={{
