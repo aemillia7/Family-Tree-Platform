@@ -28,6 +28,7 @@ export default function CreateTreeModal({
                     type="text"
                     placeholder="Tree Name"
                     value={treeName}
+                    maxLength={100}
                     onChange={e => onTreeNameChange(e.target.value)}
                     style={{
                         padding: 8,

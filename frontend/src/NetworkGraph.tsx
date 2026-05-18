@@ -13,9 +13,10 @@ function wrapText(text: string, maxChars: number): string[] {
     const lines: string[] = [];
     let cur = '';
     for (const w of words) {
-        const test = cur ? `${cur} ${w}` : w;
+        const safeWord = w.length > maxChars ? w.slice(0, maxChars - 1) + '…' : w;
+        const test = cur ? `${cur} ${safeWord}` : safeWord;
         if (test.length <= maxChars) { cur = test; }
-        else { if (cur) lines.push(cur); cur = w; }
+        else { if (cur) lines.push(cur); cur = safeWord; }
     }
     if (cur) lines.push(cur);
     return lines;
@@ -460,7 +461,7 @@ export default function NetworkGraph({
 
             // ── Normal node ───────────────────────────────────────────────
             const col = genderColor(node.gender);
-            const nameLines = wrapText(node.label || '', 13);
+            const nameLines = wrapText(node.label || '', 18);
             const extractYear = (v?: string) => { if (!v) return null; const m = v.match(/\d{3,4}/); return m ? m[0] : null; }
             const byStr = extractYear(node.birth_year)
             const dyStr = extractYear(node.death_year)

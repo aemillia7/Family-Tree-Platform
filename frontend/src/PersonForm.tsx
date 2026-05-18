@@ -32,6 +32,43 @@ const lbl: React.CSSProperties = {
     marginBottom: 4, marginTop: 12, fontWeight: 700,
 }
 
+// ── Shared date/lifespan helpers ──────────────────────
+
+/** Extract the leading year integer from a fuzzy date string like "1990-03-01" or "1990" */
+function extractYear(v?: string | null): number | null {
+    if (!v) return null
+    const m = v.match(/\d{3,4}/)
+    return m ? parseInt(m[0], 10) : null
+}
+
+/**
+ * Compare two fuzzy date strings properly
+ * Returns true if a is strictly before b
+ */
+function dateBefore(a: string | null | undefined, b: string | null | undefined): boolean {
+    if (!a || !b) return false
+    return a < b
+}
+
+/**
+ * Returns true if the two nodes' lifespans could overlap
+ * When either node has no dates at all, we include them
+ */
+function lifespansOverlap(a: NetworkNode, b: NetworkNode): boolean {
+    const aBirth = extractYear(a.birth_year)
+    const aDeath = extractYear(a.death_year)
+    const bBirth = extractYear(b.birth_year)
+    const bDeath = extractYear(b.death_year)
+    // If either node has no date information at all, include them
+    if (aBirth == null && aDeath == null) return true
+    if (bBirth == null && bDeath == null) return true
+    const aStart = aBirth ?? 0
+    const aEnd   = aDeath ?? 9999
+    const bStart = bBirth ?? 0
+    const bEnd   = bDeath ?? 9999
+    return aStart <= bEnd && bStart <= aEnd
+}
+
 // ── Add Member Popup ───────────────────────────────────────────────
 interface AddMemberProps {
     anchorNode: NetworkNode | null
@@ -89,11 +126,31 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
     const [msg,  setMsg]  = useState('')
     const [busy, setBusy] = useState(false)
 
+    // Nodes filtered to those whose lifespan overlaps with the anchor person, sorted alphabetically
+    const lifespanFilteredNodes = (anchorNode
+        ? nodes.filter(n => n.id !== anchorNode.id && lifespansOverlap(n, anchorNode))
+        : nodes
+    ).slice().sort((a, b) => (a.label || '').localeCompare(b.label || ''))
+
+    // Derive the anchor node's known parents from the edge graph, for the shared parent dropdown
+    const anchorParentIds: Set<string> = new Set()
+    if (anchorNode) {
+        // Find family anchors where the anchor is a child
+        const anchorParentFamIds = edges
+            .filter(e => e.type === 'CHILD_OF' && e.target === anchorNode.id)
+            .map(e => e.source)
+        for (const famId of anchorParentFamIds) {
+            edges
+                .filter(e => e.target === famId && e.type === 'MARRIED_TO')
+                .forEach(e => anchorParentIds.add(e.source))
+        }
+    }
+
     const save = async () => {
         if (!activeBranchId) { setMsg('Error: No active branch selected.'); return }
         
         // --- Name Validations ---
-        // If an existing person is selected, we skip the name validation since we are linking, not creating.
+        // If an existing person is selected, we skip the name validation
         if (!form.existing_person_id) {
             const isAnonymizedParent = anchorNode && isUnknown(anchorNode);
             const isChildRelationship = form.relationship === 'child' || (isFirstPerson ? true : false);
@@ -104,8 +161,8 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
             }
         }
 
-        const birthYear = form.birth_year || null
-        const deathYear = form.death_year || null
+        const birthDate = form.birth_year || null
+        const deathDate = form.death_year || null
 
         // ── Co-parent required when anchor already has an existing family ──
         if (!isFirstPerson && form.relationship === 'child' && !form.coparent_id && anchorNode) {
@@ -121,38 +178,32 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
             }
         }
 
-        // ── Date validations using year extraction ────────────────
-        const extractYear = (v: string | null | undefined) => {
-            if (!v) return null
-            const m = v.match(/\d{3,4}/)
-            return m ? parseInt(m[0], 10) : null
-        }
-        const byInt = extractYear(birthYear)
-        const dyInt = extractYear(deathYear)
-
-        if (byInt && dyInt && dyInt < byInt) {
-            setMsg('Death year cannot be before birth year.'); return
+        // ── Full date string comparison ────────────────
+        if (dateBefore(deathDate, birthDate)) {
+            setMsg('Death date cannot be before birth date.'); return
         }
 
-        if (anchorNode && byInt) {
+        if (anchorNode && birthDate) {
             const rel = form.relationship
-            const anchorByInt = extractYear(anchorNode.birth_year)
-            const anchorDyInt = extractYear(anchorNode.death_year)
+            const anchorBirth = anchorNode.birth_year ?? null
+            const anchorDeath = anchorNode.death_year ?? null
 
-            if ((rel === 'child') && anchorByInt && byInt < anchorByInt) {
-                setMsg(`Child cannot be born (${byInt}) before the parent (${anchorByInt}).`); return
+            const isNonBiologicalChild = form.child_type === 'Adopted' || form.child_type === 'Foster' || form.child_type === 'Stepchild'
+
+            if (rel === 'child' && !isNonBiologicalChild && anchorBirth && dateBefore(birthDate, anchorBirth)) {
+                setMsg(`A ${form.child_type.toLowerCase()} child cannot be born (${birthDate}) before the parent (${anchorBirth}).`); return
             }
 
-            if (rel === 'parent' && anchorByInt && byInt > anchorByInt) {
-                setMsg(`Parent cannot be born (${byInt}) after the child (${anchorByInt}).`); return
+            if (rel === 'parent' && anchorBirth && dateBefore(anchorBirth, birthDate)) {
+                setMsg(`Parent cannot be born (${birthDate}) after the child (${anchorBirth}).`); return
             }
 
-            if (rel === 'spouse' && anchorDyInt && byInt > anchorDyInt) {
-                setMsg(`Spouse cannot be born (${byInt}) after ${anchorNode.label.split(' ')[0]} has already died (${anchorDyInt}).`); return
+            if (rel === 'spouse' && anchorDeath && dateBefore(anchorDeath, birthDate)) {
+                setMsg(`Spouse cannot be born (${birthDate}) after ${anchorNode.label.split(' ')[0]} has already died (${anchorDeath}).`); return
             }
 
-            if (rel === 'spouse' && dyInt && anchorByInt && anchorByInt > dyInt) {
-                setMsg(`${anchorNode.label.split(' ')[0]} (b. ${anchorByInt}) cannot marry someone who died in ${dyInt}.`); return
+            if (rel === 'spouse' && deathDate && anchorBirth && dateBefore(deathDate, anchorBirth)) {
+                setMsg(`${anchorNode.label.split(' ')[0]} (b. ${anchorBirth}) cannot marry someone who died in ${deathDate}.`); return
             }
         }
 
@@ -162,8 +213,8 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                 existing_person_id: form.existing_person_id || undefined,
                 first_name:   form.first_name,
                 last_name:    form.last_name,
-                birth_date:   birthYear,
-                death_date:   deathYear,
+                birth_date:   birthDate,
+                death_date:   deathDate,
                 birth_date_estimated: form.birth_date_estimated,
                 death_date_estimated: form.death_date_estimated,
                 gender:       form.gender,
@@ -225,7 +276,8 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                         <select style={inp} value={form.existing_person_id}
                             onChange={e => setForm(f => ({ ...f, existing_person_id: e.target.value }))}>
                             <option value="">--- Create New Person ---</option>
-                            {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
+                            {/* filtered to persons whose lifespan overlaps with the anchor */}
+                            {lifespanFilteredNodes.map(n => (
                                 <option key={n.id} value={n.id}>{n.label || 'Unknown Pessoa'}</option>
                             ))}
                         </select>
@@ -245,7 +297,8 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                                 <select style={inp} value={form.coparent_id || ''}
                                     onChange={e => setForm(f => ({ ...f, coparent_id: e.target.value || undefined }))}>
                                     <option value="">Select a coparent (optional)</option>
-                                    {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
+                                    {/* filtered to persons whose lifespan overlaps with the anchor */}
+                                    {lifespanFilteredNodes.map(n => (
                                         <option key={n.id} value={n.id}>{n.label}</option>
                                     ))}
                                 </select>
@@ -258,9 +311,19 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                                 <select style={inp} value={form.shared_parent_id || ''}
                                     onChange={e => setForm(f => ({ ...f, shared_parent_id: e.target.value || undefined }))}>
                                     <option value="">Select the shared parent</option>
-                                    {nodes.filter(n => n.id !== anchorNode?.id).map(n => (
-                                        <option key={n.id} value={n.id}>{n.label}</option>
-                                    ))}
+                                    {/* Known parents of the anchor node appear first in their own group */}
+                                    {lifespanFilteredNodes.filter(n => anchorParentIds.has(n.id)).length > 0 && (
+                                        <optgroup label="Known parents">
+                                            {lifespanFilteredNodes.filter(n => anchorParentIds.has(n.id)).map(n => (
+                                                <option key={n.id} value={n.id}>{n.label}</option>
+                                            ))}
+                                        </optgroup>
+                                    )}
+                                    <optgroup label="Other persons">
+                                        {lifespanFilteredNodes.filter(n => !anchorParentIds.has(n.id)).map(n => (
+                                            <option key={n.id} value={n.id}>{n.label}</option>
+                                        ))}
+                                    </optgroup>
                                 </select>
                             </>
                         )}
@@ -271,11 +334,11 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                 {!form.existing_person_id && (
                     <>
                         <label style={lbl}>First Name </label>
-                        <input style={inp} value={form.first_name}
+                        <input style={inp} value={form.first_name} maxLength={100}
                             onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
 
                         <label style={lbl}>Last Name </label>
-                        <input style={inp} value={form.last_name}
+                        <input style={inp} value={form.last_name} maxLength={100}
                             onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
 
                         <label style={lbl}>Date of Birth</label>
@@ -392,19 +455,12 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
     const save = async () => {
         if (!form.first_name) { setMsg('First name is required.'); return }
 
-        const birthYear = form.birth_year || null
-        const deathYear = form.death_year || null
+        const birthDate = form.birth_year || null
+        const deathDate = form.death_year || null
 
-        // ── Date validations using year extraction ────────────────
-        const extractYear = (v: string | null) => {
-            if (!v) return null
-            const m = v.match(/\d{3,4}/)
-            return m ? parseInt(m[0], 10) : null
-        }
-        const byInt = extractYear(birthYear)
-        const dyInt = extractYear(deathYear)
-        if (byInt && dyInt && dyInt < byInt) {
-            setMsg('Death year cannot be before birth year.'); return
+        // ── Full date string comparison ──────────────
+        if (dateBefore(deathDate, birthDate)) {
+            setMsg('Death date cannot be before birth date.'); return
         }
 
         setBusy(true); setMsg('')
@@ -412,8 +468,8 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
             await onSubmit({
                 first_name: form.first_name,
                 last_name:  form.last_name,
-                birth_date: birthYear,
-                death_date: deathYear,
+                birth_date: birthDate,
+                death_date: deathDate,
                 birth_date_estimated: form.birth_date_estimated,
                 death_date_estimated: form.death_date_estimated,
                 gender:     form.gender,
@@ -444,11 +500,11 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                 </div>
 
                 <label style={lbl}>First Name <span style={{ color: '#d9534f' }}>*</span></label>
-                <input style={inp} value={form.first_name}
+                <input style={inp} value={form.first_name} maxLength={100}
                     onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
 
                 <label style={lbl}>Last Name <span style={{ color: '#d9534f' }}>*</span></label>
-                <input style={inp} value={form.last_name}
+                <input style={inp} value={form.last_name} maxLength={100}
                     onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
 
                 <label style={lbl}>Date of Birth</label>
@@ -738,7 +794,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                         cursor: 'pointer', color: C.sidebarMuted, padding: '2px 4px',
                     }}>✕</button>
                 </div>
-                <div style={{ marginTop: 10, fontSize: 16, fontWeight: 700, color: unknown ? C.unknownMuted : C.text, fontFamily: 'Georgia, serif', lineHeight: 1.35, fontStyle: unknown ? 'italic' : 'normal' }}>
+                <div style={{ marginTop: 10, fontSize: 16, fontWeight: 700, color: unknown ? C.unknownMuted : C.text, fontFamily: 'Georgia, serif', lineHeight: 1.35, fontStyle: unknown ? 'italic' : 'normal', wordBreak: 'break-word' }}>
                     {unknown ? 'Unknown Person' : node.label}
                 </div>
                 {!unknown && node.gender && (
@@ -776,7 +832,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                         <div style={{ fontSize: 10, color: C.sidebarMuted, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, marginBottom: 3 }}>
                             {row.label}
                         </div>
-                        <div style={{ fontSize: 14, color: C.text, fontFamily: 'Georgia, serif' }}>{row.value}</div>
+                        <div style={{ fontSize: 14, color: C.text, fontFamily: 'Georgia, serif', wordBreak: 'break-word' }}>{row.value}</div>
                     </div>
                 ))}
 
@@ -787,11 +843,11 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                             Relationships
                         </div>
                         {relationships.map((r, i) => (
-                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: C.text, fontFamily: 'Georgia, serif', marginBottom: 4 }}>
-                                <span style={{ color: C.sidebarMuted, fontSize: 12 }}>{r.label}</span>
+                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: C.text, fontFamily: 'Georgia, serif', marginBottom: 4, gap: 8, minWidth: 0 }}>
+                                <span style={{ color: C.sidebarMuted, fontSize: 12, flexShrink: 0 }}>{r.label}</span>
                                 <span
                                     onClick={() => onSelectPerson(r.id)}
-                                    style={{ cursor: 'pointer', color: C.goldDark, textDecoration: 'underline', textDecorationStyle: 'dotted' }}
+                                    style={{ cursor: 'pointer', color: C.goldDark, textDecoration: 'underline', textDecorationStyle: 'dotted', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
                                 >{r.name}</span>
                             </div>
                         ))}

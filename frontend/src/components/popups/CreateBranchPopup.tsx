@@ -34,6 +34,7 @@ export default function CreateBranchPopup({
                     type="text"
                     placeholder="Branch Name"
                     value={branchName}
+                    maxLength={100}
                     onChange={e => onBranchNameChange(e.target.value)}
                     style={{
                         padding: 8,
