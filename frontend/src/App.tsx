@@ -27,6 +27,7 @@ export default function App() {
     const [showEditRel,      setShowEditRel]      = useState(false)
     const [showCreateTree,   setShowCreateTree]   = useState(false)
     const [newTreeName,      setNewTreeName]      = useState('')
+    const [treeError,        setTreeError]        = useState('')
     const [showCreateBranch, setShowCreateBranch] = useState(false)
     const [newBranchName,    setNewBranchName]    = useState('')
     const [branchType,       setBranchType]       = useState<'empty' | 'copy'>('copy')
@@ -93,6 +94,7 @@ export default function App() {
         activeBranchId,
         setActiveBranchId,
         isWorkspaceLoading,
+        userRole,
         createTreeWorkspace,
         createBranchWorkspace,
         reloadWorkspaces,
@@ -175,10 +177,16 @@ export default function App() {
 
     // ── Create tree ────────────────────────────────────────────────
     const handleCreateTree = async () => {
+        if (!newTreeName.trim()) {
+            setTreeError('Tree name is required')
+            return
+        }
+
         try {
-            await createTreeWorkspace(newTreeName)
+            await createTreeWorkspace(newTreeName.trim())
             setShowCreateTree(false)
             setNewTreeName('')
+            setTreeError('')
         } catch (err) {
             console.error('Failed to create tree:', err)
         }
@@ -304,15 +312,14 @@ export default function App() {
                 authUsername={authUsername}
                 authEmail={authEmail}
                 token={authToken}
+                userRole={userRole}
                 onBranchChange={setActiveBranchId}
                 onCreateBranchClick={() => setShowCreateBranch(true)}
                 onMergeClick={() => setShowMerge(true)}
                 onUndo={handleUndo}
-                // Grouping destructive actions together for maintainability
                 onDeleteBranch={handleDeleteBranch}
                 onClearBranch={handleClearBranch}
                 onDeleteTree={handleDeleteTree}
-                // Feature: Record Linkage Discovery
                 onDiscoverClick={handleOpenDiscovery}
                 onSearchSelect={handleSearchSelect}
                 onCreateTreeClick={() => setShowCreateTree(true)}
@@ -393,11 +400,16 @@ export default function App() {
             {showCreateTree && (
                 <CreateTreePopup
                     treeName={newTreeName}
-                    onTreeNameChange={setNewTreeName}
+                    error={treeError}
+                    onTreeNameChange={(value) => {
+                        setNewTreeName(value)
+                        setTreeError('')
+                    }}
                     onCreate={handleCreateTree}
                     onClose={() => {
                         setShowCreateTree(false)
                         setNewTreeName('')
+                        setTreeError('')
                     }}
                 />
             )}

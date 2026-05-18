@@ -36,7 +36,7 @@ def update_family_metadata(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active family record not found.")
 
     # 2. Verify user has permission to edit this branch (RBAC)
-    verify_branch_permission(db, str(family.branch_id), current_user)
+    verify_branch_permission(db, str(family.branch_id), current_user, require_write=True)
 
     tx_id = uuid.uuid4()
 
@@ -67,7 +67,7 @@ def update_child_link_type(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active child link record not found.")
 
     # 2. Verify user has permission to edit this branch (RBAC)
-    verify_branch_permission(db, str(link.branch_id), current_user)
+    verify_branch_permission(db, str(link.branch_id), current_user, require_write=True)
 
     tx_id = uuid.uuid4()
 
@@ -80,7 +80,6 @@ def update_child_link_type(
         logger.error(f"Failed to update child link (id={link_id}): {e}", exc_info=True)
         db.rollback()
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update relationship type.")
-
 
 
 @router.get("/trees", response_model=List[TreeRead])
@@ -113,6 +112,24 @@ def get_tree_branches(
     
     branches = crud.get_branches_by_tree(db, tree_id)
     return branches
+
+@router.get("/trees/{tree_id}/permissions/me", status_code=status.HTTP_200_OK)
+def get_my_tree_role(
+    tree_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Returns the current user's role for the specified tree.
+    Returns OWNER if the user owns any branch in this tree directly.
+    """
+    permission = crud.get_tree_permission(db, tree_id, str(current_user.id))
+    if not permission:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this tree."
+        )
+    return {"role": permission.role}
 
 @router.get("/", response_model=List[WorkspaceRead])
 def get_all_workspaces(

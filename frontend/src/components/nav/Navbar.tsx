@@ -15,6 +15,7 @@ type Props = {
     authUsername: string
     authEmail: string
     token: string
+    userRole: 'OWNER' | 'EDITOR' | 'VIEWER' | null
     onBranchChange: (branchId: string) => void
     onCreateBranchClick: () => void
     onMergeClick: () => void
@@ -44,6 +45,7 @@ export default function Navbar({
     authUsername,
     authEmail,
     token,
+    userRole,
     onBranchChange,
     onCreateBranchClick,
     onMergeClick,
@@ -191,10 +193,38 @@ export default function Navbar({
                     nodes={nodes}
                     onSelect={onSearchSelect}
                 />
+                {userRole && (
+                    <div style={{
+                        padding: '3px 10px',
+                        borderRadius: 10,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        letterSpacing: '0.05em',
+                        textTransform: 'uppercase',
+                        background: userRole === 'OWNER'
+                            ? 'rgba(201,168,76,0.15)'
+                            : userRole === 'EDITOR'
+                            ? 'rgba(58,92,138,0.15)'
+                            : 'rgba(120,120,120,0.15)',
+                        color: userRole === 'OWNER'
+                            ? C.gold
+                            : userRole === 'EDITOR'
+                            ? '#6a9fd8'
+                            : '#888888',
+                        border: `1px solid ${userRole === 'OWNER'
+                            ? 'rgba(201,168,76,0.3)'
+                            : userRole === 'EDITOR'
+                            ? 'rgba(58,92,138,0.3)'
+                            : 'rgba(120,120,120,0.3)'}`,
+                    }}>
+                        {userRole === 'OWNER' ? 'Owner' : userRole === 'EDITOR' ? 'Editor' : 'Viewer'}
+                    </div>
+                )}
                     <UserMenu
                     username={authUsername}
                     email={authEmail}
                     token={token}
+                    userRole={userRole}
                     onLogout={onLogout}
                 />
             </div>

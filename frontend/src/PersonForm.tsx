@@ -32,7 +32,7 @@ const lbl: React.CSSProperties = {
     marginBottom: 4, marginTop: 12, fontWeight: 700,
 }
 
-// ── Issue 3 & 8: Shared date/lifespan helpers ──────────────────────
+// ── Shared date/lifespan helpers ──────────────────────
 
 /** Extract the leading year integer from a fuzzy date string like "1990-03-01" or "1990". */
 function extractYear(v?: string | null | number): number | null {
@@ -42,9 +42,8 @@ function extractYear(v?: string | null | number): number | null {
 }
 
 /**
- * Issue 3: Compare two fuzzy date strings properly.
+ * Compare two fuzzy date strings properly.
  * Returns true if a is strictly before b.
- * Lexicographic comparison works for YYYY, YYYY-MM, YYYY-MM-DD because the format is zero-padded.
  */
 function dateBefore(a: string | null | undefined, b: string | null | undefined): boolean {
     if (!a || !b) return false
@@ -52,16 +51,14 @@ function dateBefore(a: string | null | undefined, b: string | null | undefined):
 }
 
 /**
- * Issue 8: Returns true if the two nodes' lifespans could overlap.
- * When either node has no dates at all, we include them (can't exclude without info).
- * Comparison is at the year level to handle partial dates safely.
+ * Returns true if the two nodes' lifespans could overlap.
+ * When either node has no dates at all, we include them.
  */
 function lifespansOverlap(a: NetworkNode, b: NetworkNode): boolean {
     const aBirth = extractYear(a.birth_year)
     const aDeath = extractYear(a.death_year)
     const bBirth = extractYear(b.birth_year)
     const bDeath = extractYear(b.death_year)
-    // If either node has no date information at all, include them
     if (aBirth == null && aDeath == null) return true
     if (bBirth == null && bDeath == null) return true
     const aStart = aBirth ?? 0
@@ -128,7 +125,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
     const [msg,  setMsg]  = useState('')
     const [busy, setBusy] = useState(false)
 
-    // Issue 8: nodes filtered to those whose lifespan overlaps with the anchor person, sorted alphabetically
+    // Nodes filtered to those whose lifespan overlaps with the anchor person, sorted alphabetically
     const lifespanFilteredNodes = (anchorNode
         ? nodes.filter(n => n.id !== anchorNode.id && lifespansOverlap(n, anchorNode))
         : nodes
@@ -137,7 +134,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
     // Derive the anchor node's known parents from the edge graph, for the shared parent dropdown
     const anchorParentIds: Set<string> = new Set()
     if (anchorNode) {
-        // Find family anchors where the anchor is a child (CHILD_OF edges point FROM fam anchor TO child)
+        // Find family anchors where the anchor is a child
         const anchorParentFamIds = edges
             .filter(e => e.type === 'CHILD_OF' && e.target === anchorNode.id)
             .map(e => e.source)
@@ -180,7 +177,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
             }
         }
 
-        // ── Issue 3: Full date string comparison — catches same-year cases like 1990-09-01 vs 1990-03-01 ──
+        // ── Full date string comparison ──
         if (dateBefore(deathDate, birthDate)) {
             setMsg('Death date cannot be before birth date.'); return
         }
@@ -190,11 +187,15 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
             const anchorBirth = anchorNode.birth_year ?? null
             const anchorDeath = anchorNode.death_year ?? null
 
-            // Issue 6: Skip birth-before-parent check for Adopted and Foster children
+            // Skip birth-before-parent check for Adopted, Step and Foster children
             const isNonBiologicalChild = form.child_type === 'Adopted' || form.child_type === 'Foster' || form.child_type === 'Stepchild'
 
             if (rel === 'child' && !isNonBiologicalChild && anchorBirth && dateBefore(birthDate, anchorBirth)) {
                 setMsg(`A ${form.child_type.toLowerCase()} child cannot be born (${birthDate}) before the parent (${anchorBirth}).`); return
+            }
+
+            if (rel === 'child' && anchorDeath && dateBefore(anchorDeath, birthDate)) {
+                setMsg(`Child cannot be born (${birthDate}) after the parent ${anchorNode.label.split(' ')[0]} has already died (${anchorDeath}).`); return
             }
 
             if (rel === 'parent' && anchorBirth && dateBefore(anchorBirth, birthDate)) {
@@ -207,6 +208,61 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
 
             if (rel === 'spouse' && deathDate && anchorBirth && dateBefore(deathDate, anchorBirth)) {
                 setMsg(`${anchorNode.label.split(' ')[0]} (b. ${anchorBirth}) cannot marry someone who died in ${deathDate}.`); return
+            }
+
+            // Half sibling cannot be born before the shared parent, or after they died
+            if (rel === 'half_sibling' && form.shared_parent_id) {
+                const sharedParent = nodes.find(n => n.id === form.shared_parent_id)
+                if (sharedParent) {
+                    const sharedParentBirth = sharedParent.birth_year ?? null
+                    const sharedParentDeath = sharedParent.death_year ?? null
+                    const isNonBiological = form.child_type === 'Adopted' || form.child_type === 'Foster' || form.child_type === 'Stepchild'
+                    if (!isNonBiological && sharedParentBirth && dateBefore(birthDate, sharedParentBirth)) {
+                        setMsg(`A ${form.child_type.toLowerCase()} half sibling cannot be born (${birthDate}) before the shared parent ${sharedParent.label.split(' ')[0]} (${sharedParentBirth}).`); return
+                    }
+                    if (sharedParentDeath && dateBefore(sharedParentDeath, birthDate)) {
+                        setMsg(`Half sibling cannot be born (${birthDate}) after the shared parent ${sharedParent.label.split(' ')[0]} has already died (${sharedParentDeath}).`); return
+                    }
+                }
+            }
+
+            // Sibling cannot be born after any of the anchor's parents have died
+            if (rel === 'sibling') {
+                const isNonBiological = form.child_type === 'Adopted' || form.child_type === 'Foster' || form.child_type === 'Stepchild'
+                // Find the anchor's parent family anchors
+                const anchorParentFamIds = edges
+                    .filter(e => e.type === 'CHILD_OF' && e.target === anchorNode.id)
+                    .map(e => e.source)
+                const anchorParents = anchorParentFamIds.flatMap(famId =>
+                    edges
+                        .filter(e => e.target === famId && e.type === 'MARRIED_TO')
+                        .map(e => nodes.find(n => n.id === e.source))
+                        .filter(Boolean) as typeof nodes
+                )
+                for (const parent of anchorParents) {
+                    const parentBirth = parent.birth_year ?? null
+                    const parentDeath = parent.death_year ?? null
+                    if (!isNonBiological && parentBirth && dateBefore(birthDate, parentBirth)) {
+                        setMsg(`A ${form.child_type.toLowerCase()} sibling cannot be born (${birthDate}) before the parent ${parent.label.split(' ')[0]} (${parentBirth}).`); return
+                    }
+                    if (parentDeath && dateBefore(parentDeath, birthDate)) {
+                        setMsg(`Sibling cannot be born (${birthDate}) after the parent ${parent.label.split(' ')[0]} has already died (${parentDeath}).`); return
+                    }
+                }
+            }
+            if (rel === 'child' && form.coparent_id) {
+                const coparent = nodes.find(n => n.id === form.coparent_id)
+                if (coparent) {
+                    const coparentBirth = coparent.birth_year ?? null
+                    const coparentDeath = coparent.death_year ?? null
+                    const isNonBiologicalChild = form.child_type === 'Adopted' || form.child_type === 'Foster' || form.child_type === 'Stepchild'
+                    if (!isNonBiologicalChild && coparentBirth && dateBefore(birthDate, coparentBirth)) {
+                        setMsg(`A ${form.child_type.toLowerCase()} child cannot be born (${birthDate}) before the co-parent ${coparent.label.split(' ')[0]} (${coparentBirth}).`); return
+                    }
+                    if (coparentDeath && dateBefore(coparentDeath, birthDate)) {
+                        setMsg(`Child cannot be born (${birthDate}) after the co-parent ${coparent.label.split(' ')[0]} has already died (${coparentDeath}).`); return
+                    }
+                }
             }
         }
 
@@ -274,12 +330,12 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                             <option value="half_sibling">Half Sibling</option>
                         </select>
 
-                        {/* Person Selection to link an existing node (enables Pedigree Collapse / cycles) */}
+                        {/* Person Selection to link an existing node */}
                         <label style={lbl}>Member to add</label>
                         <select style={inp} value={form.existing_person_id}
                             onChange={e => setForm(f => ({ ...f, existing_person_id: e.target.value }))}>
                             <option value="">--- Create New Person ---</option>
-                            {/* Issue 8: filtered to persons whose lifespan overlaps with the anchor */}
+                            {/* filtered to persons whose lifespan overlaps with the anchor */}
                             {lifespanFilteredNodes.map(n => (
                                 <option key={n.id} value={n.id}>{n.label || 'Unknown Pessoa'}</option>
                             ))}
@@ -300,7 +356,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                                 <select style={inp} value={form.coparent_id || ''}
                                     onChange={e => setForm(f => ({ ...f, coparent_id: e.target.value || undefined }))}>
                                     <option value="">Select a coparent (optional)</option>
-                                    {/* Issue 8: filtered to persons whose lifespan overlaps with the anchor */}
+                                    {/* filtered to persons whose lifespan overlaps with the anchor */}
                                     {lifespanFilteredNodes.map(n => (
                                         <option key={n.id} value={n.id}>{n.label}</option>
                                     ))}
@@ -461,7 +517,7 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
         const birthDate = form.birth_year || null
         const deathDate = form.death_year || null
 
-        // ── Issue 3: Full date string comparison — catches same-year cases like 1990-09-01 vs 1990-03-01 ──
+        // ── Full date string comparison ──
         if (dateBefore(deathDate, birthDate)) {
             setMsg('Death date cannot be before birth date.'); return
         }
