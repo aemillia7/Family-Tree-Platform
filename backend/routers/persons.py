@@ -21,8 +21,8 @@ def create_person(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # 2. Verify user has permission to edit this branch
-    verify_branch_permission(db, str(person.branch_id), current_user)
+    # 2. Verify user has write permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user, require_write=True)
 
     tx_id = uuid.uuid4()
 
@@ -49,7 +49,7 @@ def create_relative(
     in a single transactional workflow based on relationship intent.
     """
     # 1. Centralized permission check
-    verify_branch_permission(db, str(relative_data.branch_id), current_user)
+    verify_branch_permission(db, str(relative_data.branch_id), current_user, require_write=True)
 
     tx_id = uuid.uuid4()
         
@@ -79,8 +79,8 @@ def update_person(
     if not person:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active person record not found.")
 
-    # 2. Verify user has permission to edit this branch
-    verify_branch_permission(db, str(person.branch_id), current_user)
+    # 2. Verify user has write permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user, require_write=True)
 
     tx_id = uuid.uuid4()
 
@@ -105,8 +105,8 @@ def anonymise_person(
     if not person:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active person record not found.")
 
-    # Verify user has permission to edit this branch
-    verify_branch_permission(db, str(person.branch_id), current_user)
+    # Verify user has write permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user, require_write=True)
 
     tx_id = uuid.uuid4()
 
@@ -130,8 +130,8 @@ def delete_person(
     if not person:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active person record not found.")
 
-    # 2. Verify user has permission to edit this branch
-    verify_branch_permission(db, str(person.branch_id), current_user)
+    # 2. Verify user has write permission to edit this branch
+    verify_branch_permission(db, str(person.branch_id), current_user, require_write=True)
 
     tx_id = uuid.uuid4()
 

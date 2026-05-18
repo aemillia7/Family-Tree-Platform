@@ -24,7 +24,7 @@ const C = {
 const inp: React.CSSProperties = {
     width: '100%', padding: '9px 11px', borderRadius: 7,
     background: '#fff', border: `1px solid ${C.sidebarBorder}`,
-    color: C.text, fontSize: 14, fontFamily: 'Georgia, serif', outline: 'none',
+    color: C.text, fontSize: 14, outline: 'none', fontFamily: 'Georgia, serif',
 }
 const lbl: React.CSSProperties = {
     display: 'block', color: C.sidebarMuted, fontSize: 11,
@@ -32,27 +32,29 @@ const lbl: React.CSSProperties = {
     marginBottom: 4, marginTop: 12, fontWeight: 700,
 }
 
-// ── Shared date/lifespan helpers ──────────────────────
+// ── Issue 3 & 8: Shared date/lifespan helpers ──────────────────────
 
-/** Extract the leading year integer from a fuzzy date string like "1990-03-01" or "1990" */
-function extractYear(v?: string | null): number | null {
-    if (!v) return null
-    const m = v.match(/\d{3,4}/)
+/** Extract the leading year integer from a fuzzy date string like "1990-03-01" or "1990". */
+function extractYear(v?: string | null | number): number | null {
+    if (v == null) return null
+    const m = String(v).match(/\d{3,4}/)
     return m ? parseInt(m[0], 10) : null
 }
 
 /**
- * Compare two fuzzy date strings properly
- * Returns true if a is strictly before b
+ * Issue 3: Compare two fuzzy date strings properly.
+ * Returns true if a is strictly before b.
+ * Lexicographic comparison works for YYYY, YYYY-MM, YYYY-MM-DD because the format is zero-padded.
  */
 function dateBefore(a: string | null | undefined, b: string | null | undefined): boolean {
     if (!a || !b) return false
-    return a < b
+    return String(a) < String(b)
 }
 
 /**
- * Returns true if the two nodes' lifespans could overlap
- * When either node has no dates at all, we include them
+ * Issue 8: Returns true if the two nodes' lifespans could overlap.
+ * When either node has no dates at all, we include them (can't exclude without info).
+ * Comparison is at the year level to handle partial dates safely.
  */
 function lifespansOverlap(a: NetworkNode, b: NetworkNode): boolean {
     const aBirth = extractYear(a.birth_year)
@@ -126,7 +128,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
     const [msg,  setMsg]  = useState('')
     const [busy, setBusy] = useState(false)
 
-    // Nodes filtered to those whose lifespan overlaps with the anchor person, sorted alphabetically
+    // Issue 8: nodes filtered to those whose lifespan overlaps with the anchor person, sorted alphabetically
     const lifespanFilteredNodes = (anchorNode
         ? nodes.filter(n => n.id !== anchorNode.id && lifespansOverlap(n, anchorNode))
         : nodes
@@ -135,7 +137,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
     // Derive the anchor node's known parents from the edge graph, for the shared parent dropdown
     const anchorParentIds: Set<string> = new Set()
     if (anchorNode) {
-        // Find family anchors where the anchor is a child
+        // Find family anchors where the anchor is a child (CHILD_OF edges point FROM fam anchor TO child)
         const anchorParentFamIds = edges
             .filter(e => e.type === 'CHILD_OF' && e.target === anchorNode.id)
             .map(e => e.source)
@@ -150,7 +152,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
         if (!activeBranchId) { setMsg('Error: No active branch selected.'); return }
         
         // --- Name Validations ---
-        // If an existing person is selected, we skip the name validation
+        // If an existing person is selected, we skip the name validation since we are linking, not creating.
         if (!form.existing_person_id) {
             const isAnonymizedParent = anchorNode && isUnknown(anchorNode);
             const isChildRelationship = form.relationship === 'child' || (isFirstPerson ? true : false);
@@ -178,7 +180,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
             }
         }
 
-        // ── Full date string comparison ────────────────
+        // ── Issue 3: Full date string comparison — catches same-year cases like 1990-09-01 vs 1990-03-01 ──
         if (dateBefore(deathDate, birthDate)) {
             setMsg('Death date cannot be before birth date.'); return
         }
@@ -188,6 +190,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
             const anchorBirth = anchorNode.birth_year ?? null
             const anchorDeath = anchorNode.death_year ?? null
 
+            // Issue 6: Skip birth-before-parent check for Adopted and Foster children
             const isNonBiologicalChild = form.child_type === 'Adopted' || form.child_type === 'Foster' || form.child_type === 'Stepchild'
 
             if (rel === 'child' && !isNonBiologicalChild && anchorBirth && dateBefore(birthDate, anchorBirth)) {
@@ -243,7 +246,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                 maxHeight: '90vh', overflowY: 'auto',
             }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-                    <div style={{ fontSize: 17, fontWeight: 700, color: C.text, fontFamily: 'Georgia, serif' }}>
+                    <div style={{ fontSize: 17, fontWeight: 700, color: C.text }}>
                         {isFirstPerson ? 'Add First Member' : 'Add Member'}
                     </div>
                     <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 19, cursor: 'pointer', color: C.sidebarMuted }}>✕</button>
@@ -276,7 +279,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                         <select style={inp} value={form.existing_person_id}
                             onChange={e => setForm(f => ({ ...f, existing_person_id: e.target.value }))}>
                             <option value="">--- Create New Person ---</option>
-                            {/* filtered to persons whose lifespan overlaps with the anchor */}
+                            {/* Issue 8: filtered to persons whose lifespan overlaps with the anchor */}
                             {lifespanFilteredNodes.map(n => (
                                 <option key={n.id} value={n.id}>{n.label || 'Unknown Pessoa'}</option>
                             ))}
@@ -297,7 +300,7 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                                 <select style={inp} value={form.coparent_id || ''}
                                     onChange={e => setForm(f => ({ ...f, coparent_id: e.target.value || undefined }))}>
                                     <option value="">Select a coparent (optional)</option>
-                                    {/* filtered to persons whose lifespan overlaps with the anchor */}
+                                    {/* Issue 8: filtered to persons whose lifespan overlaps with the anchor */}
                                     {lifespanFilteredNodes.map(n => (
                                         <option key={n.id} value={n.id}>{n.label}</option>
                                     ))}
@@ -408,14 +411,14 @@ export function AddMemberPopup({ anchorNode, nodes, edges, activeBranchId, onSub
                         flex: 1, padding: '11px', borderRadius: 8,
                         background: C.goldDark, color: '#fff', border: 'none',
                         cursor: busy ? 'not-allowed' : 'pointer',
-                        fontSize: 14, fontWeight: 700, fontFamily: 'Georgia, serif',
+                        fontSize: 14, fontWeight: 700,
                         opacity: busy ? 0.7 : 1,
                     }}>{busy ? 'Saving…' : 'Save'}</button>
                     <button onClick={onClose} style={{
                         flex: 1, padding: '11px', borderRadius: 8,
                         background: 'none', color: C.sidebarMuted,
                         border: `1px solid ${C.sidebarBorder}`, cursor: 'pointer',
-                        fontSize: 14, fontFamily: 'Georgia, serif',
+                        fontSize: 14,
                     }}>Cancel</button>
                 </div>
             </div>
@@ -458,7 +461,7 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
         const birthDate = form.birth_year || null
         const deathDate = form.death_year || null
 
-        // ── Full date string comparison ──────────────
+        // ── Issue 3: Full date string comparison — catches same-year cases like 1990-09-01 vs 1990-03-01 ──
         if (dateBefore(deathDate, birthDate)) {
             setMsg('Death date cannot be before birth date.'); return
         }
@@ -495,7 +498,7 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                 maxHeight: '90vh', overflowY: 'auto',
             }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <div style={{ fontSize: 17, fontWeight: 700, color: C.text, fontFamily: 'Georgia, serif' }}>Edit Member</div>
+                    <div style={{ fontSize: 17, fontWeight: 700, color: C.text }}>Edit Member</div>
                     <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 19, cursor: 'pointer', color: C.sidebarMuted }}>✕</button>
                 </div>
 
@@ -561,9 +564,9 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                 {msg && (
                     <div style={{
                         marginTop: 10, padding: '8px 12px', borderRadius: 7, fontSize: 13,
-                        background: msg.startsWith('✓') ? 'rgba(58,110,58,0.1)' : 'rgba(200,160,40,0.1)',
-                        color: msg.startsWith('✓') ? '#3a6e3a' : '#7a5a10',
-                        border: `1px solid ${msg.startsWith('✓') ? '#a8c8a8' : '#c8b060'}`,
+                        background: msg.startsWith('✓') ? 'rgba(58,110,58,0.1)' : 'rgba(138,58,58,0.1)',
+                        color: msg.startsWith('✓') ? '#3a6e3a' : '#8a3a3a',
+                        border: `1px solid ${msg.startsWith('✓') ? '#a8c8a8' : '#c8a8a8'}`,
                     }}>{msg}</div>
                 )}
                 <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
@@ -571,14 +574,14 @@ export function EditPersonPopup({ node, onSubmit, onClose }: EditPersonProps) {
                         flex: 1, padding: '11px', borderRadius: 8,
                         background: C.goldDark, color: '#fff', border: 'none',
                         cursor: busy ? 'not-allowed' : 'pointer',
-                        fontSize: 14, fontWeight: 700, fontFamily: 'Georgia, serif',
+                        fontSize: 14, fontWeight: 700,
                         opacity: busy ? 0.7 : 1,
                     }}>{busy ? 'Saving…' : 'Save Changes'}</button>
                     <button onClick={onClose} style={{
                         flex: 1, padding: '11px', borderRadius: 8,
                         background: 'none', color: C.sidebarMuted,
                         border: `1px solid ${C.sidebarBorder}`, cursor: 'pointer',
-                        fontSize: 14, fontFamily: 'Georgia, serif',
+                        fontSize: 14,
                     }}>Cancel</button>
                 </div>
             </div>
@@ -683,7 +686,7 @@ export function EditRelationshipPopup({ edge, onSubmit, onClose }: EditRelations
                     <button onClick={save} disabled={busy} style={{
                         flex: 1, padding: '10px', borderRadius: 7,
                         background: C.goldDark, color: '#fff', border: 'none', cursor: 'pointer',
-                        fontSize: 14, fontFamily: 'Georgia, serif',
+                        fontSize: 14,
                     }}>
                         {busy ? 'Saving...' : 'Save'}
                     </button>
@@ -691,7 +694,7 @@ export function EditRelationshipPopup({ edge, onSubmit, onClose }: EditRelations
                         flex: 1, padding: '10px', borderRadius: 7,
                         background: '#fdf8ee', color: C.goldDark,
                         border: `1px solid ${C.sidebarBorder}`, cursor: 'pointer',
-                        fontSize: 14, fontFamily: 'Georgia, serif',
+                        fontSize: 14,
                     }}>Cancel</button>
                 </div>
             </div>
@@ -707,8 +710,8 @@ interface PersonSidebarProps {
     onClose: () => void
     onAddMember: () => void
     onEdit: () => void
-    onDelete: () => void
-    onAnonymise: () => void
+    onDelete: () => Promise<void>
+    onAnonymise: () => Promise<void>
     onSelectPerson: (id: string) => void
 }
 
@@ -725,6 +728,25 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
     const lastName  = unknown ? '—' : (node.last_name || '—')
 
     const [confirmState, setConfirmState] = useState<null | 'anonymise' | 'delete'>(null)
+    const [errMsg, setErrMsg] = useState('')
+
+    const handleAnonymise = async () => {
+        try {
+            await onAnonymise()
+        } catch (err: any) {
+            setConfirmState(null)
+            setErrMsg(err?.message ?? 'Failed to anonymise person.')
+        }
+    }
+
+    const handleDelete = async () => {
+        try {
+            await onDelete()
+        } catch (err: any) {
+            setConfirmState(null)
+            setErrMsg(err?.message ?? 'Failed to delete person.')
+        }
+    }
 
     // ── Resolve relationships by traversing family anchor nodes ────
     const safeEdges = edges ?? []
@@ -785,7 +807,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                         width: 50, height: 50, borderRadius: '50%',
                         background: `${col}18`, border: `2px solid ${col}`,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 20, fontWeight: 700, color: col, fontFamily: 'Georgia, serif',
+                        fontSize: 20, fontWeight: 700, color: col,
                     }}>
                         {unknown ? '?' : node.label.charAt(0)}
                     </div>
@@ -794,7 +816,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                         cursor: 'pointer', color: C.sidebarMuted, padding: '2px 4px',
                     }}>✕</button>
                 </div>
-                <div style={{ marginTop: 10, fontSize: 16, fontWeight: 700, color: unknown ? C.unknownMuted : C.text, fontFamily: 'Georgia, serif', lineHeight: 1.35, fontStyle: unknown ? 'italic' : 'normal', wordBreak: 'break-word' }}>
+                <div style={{ marginTop: 10, fontSize: 16, fontWeight: 700, color: unknown ? C.unknownMuted : C.text, lineHeight: 1.35, fontStyle: unknown ? 'italic' : 'normal', wordBreak: 'break-word' }}>
                     {unknown ? 'Unknown Person' : node.label}
                 </div>
                 {!unknown && node.gender && (
@@ -832,7 +854,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                         <div style={{ fontSize: 10, color: C.sidebarMuted, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, marginBottom: 3 }}>
                             {row.label}
                         </div>
-                        <div style={{ fontSize: 14, color: C.text, fontFamily: 'Georgia, serif', wordBreak: 'break-word' }}>{row.value}</div>
+                        <div style={{ fontSize: 14, color: C.text, wordBreak: 'break-word' }}>{row.value}</div>
                     </div>
                 ))}
 
@@ -843,7 +865,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                             Relationships
                         </div>
                         {relationships.map((r, i) => (
-                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: C.text, fontFamily: 'Georgia, serif', marginBottom: 4, gap: 8, minWidth: 0 }}>
+                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: C.text, marginBottom: 4, gap: 8, minWidth: 0 }}>
                                 <span style={{ color: C.sidebarMuted, fontSize: 12, flexShrink: 0 }}>{r.label}</span>
                                 <span
                                     onClick={() => onSelectPerson(r.id)}
@@ -859,24 +881,24 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                 <button onClick={onEdit} style={{
                     width: '100%', padding: '11px', borderRadius: 8,
                     background: C.goldDark, color: '#fff', border: 'none',
-                    cursor: 'pointer', fontSize: 14, fontWeight: 600, fontFamily: 'Georgia, serif',
+                    cursor: 'pointer', fontSize: 14, fontWeight: 600,
                 }}>✎ Edit Info</button>
                 <button onClick={onAddMember} style={{
                     width: '100%', padding: '11px', borderRadius: 8,
                     background: 'none', color: C.goldDark,
                     border: `1.5px solid ${C.gold}`, cursor: 'pointer',
-                    fontSize: 14, fontWeight: 600, fontFamily: 'Georgia, serif',
+                    fontSize: 14, fontWeight: 600,
                 }}>+ Add Related Member</button>
 
                 {confirmState === null && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         {/* Make Unknown */}
                         {!unknown && (
-                            <button onClick={() => setConfirmState('anonymise')} style={{
+                            <button onClick={() => { setConfirmState('anonymise'); setErrMsg('') }} style={{
                                 width: '100%', padding: '11px', borderRadius: 8,
                                 background: C.dangerBg, color: '#444444',
                                 border: `1px solid ${C.dangerBorder}`, cursor: 'pointer',
-                                fontSize: 14, fontWeight: 700, fontFamily: 'Georgia, serif',
+                                fontSize: 14, fontWeight: 700,
                             }}>
                                 {/* Outline person head icon */}
                                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" style={{ marginRight: 6, verticalAlign: 'middle' }}>
@@ -887,11 +909,11 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                             </button>
                         )}
                         {/* Remove Completely */}
-                        <button onClick={() => setConfirmState('delete')} style={{
+                        <button onClick={() => { setConfirmState('delete'); setErrMsg('') }} style={{
                             width: '100%', padding: '11px', borderRadius: 8,
                             background: C.dangerBg, color: C.danger,
                             border: `1px solid ${C.dangerBorder}`, cursor: 'pointer',
-                            fontSize: 14, fontWeight: 700, fontFamily: 'Georgia, serif',
+                            fontSize: 14, fontWeight: 700,
                         }}>
                             {/* Trash icon */}
                             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6, verticalAlign: 'middle' }}>
@@ -906,6 +928,17 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                     </div>
                 )}
 
+                {/* Error message from failed delete/anonymise */}
+                {errMsg && (
+                    <div style={{
+                        padding: '8px 12px', borderRadius: 7, fontSize: 13,
+                        background: C.dangerBg, color: C.danger,
+                        border: `1px solid ${C.dangerBorder}`,
+                    }}>
+                        {errMsg}
+                    </div>
+                )}
+
                 {/* Anonymise confirmation */}
                 {confirmState === 'anonymise' && (
                     <div style={{
@@ -916,16 +949,16 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                             Replace all info with "Unknown"? The node stays in the tree.
                         </div>
                         <div style={{ display: 'flex', gap: 8 }}>
-                            <button onClick={onAnonymise} style={{
+                            <button onClick={handleAnonymise} style={{
                                 flex: 1, padding: '9px', borderRadius: 7,
                                 background: C.dangerBg, color: '#444444', border: `1px solid ${C.dangerBorder}`,
-                                cursor: 'pointer', fontSize: 13, fontFamily: 'Georgia, serif', fontWeight: 700,
+                                cursor: 'pointer', fontSize: 13, fontWeight: 700,
                             }}>Yes, make unknown</button>
                             <button onClick={() => setConfirmState(null)} style={{
                                 flex: 1, padding: '9px', borderRadius: 7,
                                 background: 'none', color: C.sidebarMuted,
                                 border: `1px solid ${C.sidebarBorder}`, cursor: 'pointer',
-                                fontSize: 13, fontFamily: 'Georgia, serif',
+                                fontSize: 13,
                             }}>Cancel</button>
                         </div>
                     </div>
@@ -941,16 +974,16 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                             Remove completely from the tree? This cannot be undone.
                         </div>
                         <div style={{ display: 'flex', gap: 8 }}>
-                            <button onClick={onDelete} style={{
+                            <button onClick={handleDelete} style={{
                                 flex: 1, padding: '9px', borderRadius: 7,
                                 background: C.danger, color: '#fff', border: 'none',
-                                cursor: 'pointer', fontSize: 13, fontFamily: 'Georgia, serif',
+                                cursor: 'pointer', fontSize: 13,
                             }}>Yes, remove</button>
                             <button onClick={() => setConfirmState(null)} style={{
                                 flex: 1, padding: '9px', borderRadius: 7,
                                 background: 'none', color: C.sidebarMuted,
                                 border: `1px solid ${C.sidebarBorder}`, cursor: 'pointer',
-                                fontSize: 13, fontFamily: 'Georgia, serif',
+                                fontSize: 13,
                             }}>Cancel</button>
                         </div>
                     </div>

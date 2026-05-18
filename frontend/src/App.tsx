@@ -70,6 +70,24 @@ export default function App() {
         handleLogout,
     } = useAuth(clearAppState)
 
+    // ── Session expiry check ───────────────────────────────────────
+    useEffect(() => {
+        if (!authToken) return
+        const checkExpiry = () => {
+            try {
+                const payload = JSON.parse(atob(authToken.split('.')[1]))
+                if (payload.exp * 1000 < Date.now()) {
+                    handleLogout()
+                }
+            } catch {
+                handleLogout()
+            }
+        }
+        checkExpiry()
+        const interval = setInterval(checkExpiry, 30000)
+        return () => clearInterval(interval)
+    }, [authToken])
+
     const {
         workspaces,
         activeBranchId,

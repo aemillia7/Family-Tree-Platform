@@ -2,6 +2,9 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from models import User
 import crud
+import logging
+
+logger = logging.getLogger(__name__)
 
 def verify_branch_permission(db: Session, branch_id: str, current_user: User, require_write: bool = False):
     """
@@ -29,6 +32,10 @@ def verify_branch_permission(db: Session, branch_id: str, current_user: User, re
         )
 
     if require_write and tree_permission.role not in ['OWNER', 'EDITOR']:
+        logger.warning(
+            f"User '{current_user.username}' (role='{tree_permission.role}') "
+            f"attempted a write operation on branch '{branch_id}' without permission."
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, 
             detail="You do not have permission to modify records in this branch."

@@ -29,7 +29,7 @@ type Props = {
     onTreeClick: () => void
 }
 
-const MAX_LABEL = 15
+const MAX_LABEL = 22
 
 function truncate(name: string): string {
     return name.length > MAX_LABEL ? name.slice(0, MAX_LABEL - 1) + '…' : name
@@ -94,7 +94,7 @@ export default function Navbar({
                     fontSize: 18,
                     padding: '2px 9px',
                     cursor: 'pointer',
-                    fontFamily: 'Georgia, serif',
+                    
                 }}
             >
                 ☰
@@ -180,7 +180,7 @@ export default function Navbar({
                             fontWeight: 600,
                             borderBottom: `2px solid ${C.gold}`,
                             padding: '20px 6px',
-                            fontFamily: 'Georgia, serif',
+                            
                         }}
                     >
                         Tree
@@ -194,6 +194,7 @@ export default function Navbar({
                     <UserMenu
                     username={authUsername}
                     email={authEmail}
+                    token={token}
                     onLogout={onLogout}
                 />
             </div>
