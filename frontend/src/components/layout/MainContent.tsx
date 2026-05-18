@@ -13,6 +13,7 @@ type Props = {
     focusNodeId?: string | null
     onSelectPerson: (id: string | null) => void
     onRelationshipClick: (id: string) => void
+    onEditRelationship: (edge: NetworkEdge) => void
     onAddMember: () => void
     onEditPerson: () => void
     onDeletePerson: () => Promise<void>
@@ -34,6 +35,7 @@ export default function MainContent({
     fitTreeSignal,
     onSelectPerson,
     onRelationshipClick,
+    onEditRelationship,
     onAddMember,
     onEditPerson,
     onDeletePerson,
@@ -70,6 +72,7 @@ export default function MainContent({
                 onDelete={onDeletePerson}
                 onAnonymise={onAnonymisePerson}
                 onSelectPerson={onRelationshipClick}
+                onEditRelationship={onEditRelationship}
             />
         )}
     </div>

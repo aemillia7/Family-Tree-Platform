@@ -72,7 +72,7 @@ function lifespansOverlap(a: NetworkNode, b: NetworkNode): boolean {
 interface AddMemberProps {
     anchorNode: NetworkNode | null
     nodes: NetworkNode[]
-    edges: { source: string; target: string; type: string }[]
+    edges: NetworkEdge[]
     activeBranchId: string | null
     onSubmit: (payload: {
         existing_person_id?: string
@@ -803,6 +803,7 @@ interface PersonSidebarProps {
     onDelete: () => Promise<void>
     onAnonymise: () => Promise<void>
     onSelectPerson: (id: string) => void
+    onEditRelationship: (edge: NetworkEdge) => void
 }
 
 function genderColor(g?: string) {
@@ -811,7 +812,7 @@ function genderColor(g?: string) {
     return '#6b5520'
 }
 
-export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit, onDelete, onAnonymise, onSelectPerson }: PersonSidebarProps) {
+export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit, onDelete, onAnonymise, onSelectPerson, onEditRelationship }: PersonSidebarProps) {
     const unknown   = isUnknown(node)
     const col       = unknown ? C.unknownMuted : genderColor(node.gender)
     const firstName = unknown ? '—' : (node.first_name || node.label || '—')
@@ -841,7 +842,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
     // ── Resolve relationships by traversing family anchor nodes ────
     const safeEdges = edges ?? []
     const safeNodes = nodes ?? []
-    const relationships: { label: string; name: string; id: string }[] = []
+    const relationships: { label: string; name: string; id: string; edge: NetworkEdge }[] = []
 
     // Partners and children: find fam anchors where this person is a partner
     const partnerFamIds = safeEdges
@@ -854,7 +855,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
             .filter(e => e.target === famId && e.type === 'MARRIED_TO' && e.source !== node.id)
             .forEach(e => {
                 const p = safeNodes.find(n => n.id === e.source)
-                if (p) relationships.push({ label: 'Partner', name: p.label, id: p.id })
+                if (p) relationships.push({ label: 'Partner', name: p.label, id: p.id, edge: e })
             })
 
         // Children of this family
@@ -862,7 +863,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
             .filter(e => e.source === famId && e.type === 'CHILD_OF')
             .forEach(e => {
                 const c = safeNodes.find(n => n.id === e.target)
-                if (c) relationships.push({ label: 'Child', name: c.label, id: c.id })
+                if (c) relationships.push({ label: 'Child', name: c.label, id: c.id, edge: e })
             })
     }
 
@@ -876,13 +877,13 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
             .filter(e => e.target === famId && e.type === 'MARRIED_TO')
             .forEach(e => {
                 const p = safeNodes.find(n => n.id === e.source)
-                if (p) relationships.push({ label: 'Parent', name: p.label, id: p.id })
+                if (p) relationships.push({ label: 'Parent', name: p.label, id: p.id, edge: e })
             })
     }
 
     return (
         <div style={{
-            width: 310, background: C.sidebarBg, flexShrink: 0,
+            width: 390, background: C.sidebarBg, flexShrink: 0,
             display: 'flex', flexDirection: 'column',
             borderLeft: `2px solid ${C.sidebarBorder}`,
             boxShadow: '-4px 0 20px rgba(0,0,0,0.10)',
@@ -955,14 +956,56 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
                             Relationships
                         </div>
                         {relationships.map((r, i) => (
-                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: C.text, marginBottom: 4, gap: 8, minWidth: 0 }}>
-                                <span style={{ color: C.sidebarMuted, fontSize: 12, flexShrink: 0 }}>{r.label}</span>
-                                <span
-                                    onClick={() => onSelectPerson(r.id)}
-                                    style={{ cursor: 'pointer', color: C.goldDark, textDecoration: 'underline', textDecorationStyle: 'dotted', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
-                                >{r.name}</span>
-                            </div>
-                        ))}
+                        <div
+                            key={i}
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: '62px minmax(0, 1fr) auto',
+                                alignItems: 'center',
+                                gap: 6,
+                                fontSize: 14,
+                                color: C.text,
+                                marginBottom: 6,
+                                minWidth: 0,
+                            }}
+                        >
+                        <span style={{ color: C.sidebarMuted, fontSize: 12 }}>
+                            {r.label}
+                        </span>
+
+                        <span
+                            onClick={() => onSelectPerson(r.id)}
+                            style={{
+                                cursor: 'pointer',
+                                color: C.goldDark,
+                                textDecoration: 'underline',
+                                textDecorationStyle: 'dotted',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                minWidth: 0,
+                            }}
+                        >
+                            {r.name}
+                        </span>
+
+                        <button
+                            onClick={() => onEditRelationship(r.edge)}
+                            style={{
+                                padding: '3px 7px',
+                                borderRadius: 6,
+                                border: `1px solid ${C.gold}`,
+                                background: 'transparent',
+                                color: C.goldDark,
+                                cursor: 'pointer',
+                                fontSize: 11,
+                                fontWeight: 700,
+                            }}
+                        >
+                            Edit
+                        </button>
+                    </div>
+                ))}
                     </div>
                 )}
             </div>
