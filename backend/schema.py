@@ -6,7 +6,6 @@ import re
 def validate_fuzzy_date_format(v: Optional[str]) -> Optional[str]:
     if not v:
         return None
-    # Erlaubt YYYY, YYYY-MM oder YYYY-MM-DD
     if not re.match(r"^\d{4}(-\d{2}(-\d{2})?)?$", v):
         raise ValueError('Invalid format. Use YYYY, YYYY-MM, or YYYY-MM-DD')
     return v
@@ -51,8 +50,8 @@ class NetworkResponse(BaseModel):
     edges: List[NetworkEdge]
 
 class PersonCreate(BaseModel):
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
+    first_name: Optional[str] = Field(None, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
     birth_date_estimated: Optional[bool] = False
@@ -80,8 +79,8 @@ class RelativeCreate(BaseModel):
 
     existing_person_id: Optional[str] = None
 
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
+    first_name: Optional[str] = Field(None, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
     birth_date_estimated: Optional[bool] = False
@@ -103,8 +102,8 @@ class RelativeCreate(BaseModel):
         return validate_fuzzy_date_format(v)
 
 class PersonUpdate(BaseModel):
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
+    first_name: Optional[str] = Field(None, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)
     birth_date: Optional[str] = None
     death_date: Optional[str] = None
     birth_date_estimated: Optional[bool] = None
@@ -146,7 +145,7 @@ class BranchCreate(BaseModel):
     Schema for creating a new branch.
     Requires a name, and optionally a source branch ID to duplicate data from.
     """
-    name: str
+    name: str = Field(..., max_length=100)
     copy_from: Optional[str] = None
 
 class BranchRead(BaseModel):
@@ -165,7 +164,7 @@ class TreeCreate(BaseModel):
     """
     Schema for creating a new core tree.
     """
-    name: str
+    name: str = Field(..., max_length=100)                  
     description: Optional[str] = None
 
 class TreeRead(BaseModel):

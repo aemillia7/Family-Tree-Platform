@@ -58,7 +58,43 @@ def _handle_child_creation(db: Session, branch_uuid: uuid.UUID, target_uuid: uui
             target_family = families[0]
         else:
             raise ValueError("Target has multiple families. coparent_id is required.")
-            
+
+    # Only enforce birth-before-parent for biological relationships.
+    # Adopted, Step and Foster children can legitimately be born before their adoptive/step parent.
+    if relative_data.child_type not in ('Adopted', 'Foster', 'Stepchild'):
+        parent_person = db.query(Person).filter(
+            Person.entity_id == target_uuid,
+            Person.is_active == True
+        ).first()
+        child_person = db.query(Person).filter(
+            Person.entity_id == new_uuid,
+            Person.is_active == True
+        ).first()
+        if parent_person and child_person:
+            parent_birth = (parent_person.json_data or {}).get('birth_date')
+            child_birth  = (child_person.json_data or {}).get('birth_date')
+            if parent_birth and child_birth and str(child_birth) < str(parent_birth):
+                raise ValueError(
+                    f"A {relative_data.child_type.lower()} child cannot be born ({child_birth}) "
+                    f"before their parent ({parent_birth}). "
+                    f"Use 'Adopted' or 'Foster' if this is an adoptive relationship."
+                )
+
+        # Also validate against the coparent if one was specified
+        if relative_data.coparent_id and child_person:
+            coparent_person = db.query(Person).filter(
+                Person.entity_id == uuid.UUID(relative_data.coparent_id),
+                Person.is_active == True
+            ).first()
+            if coparent_person:
+                coparent_birth = (coparent_person.json_data or {}).get('birth_date')
+                if coparent_birth and child_birth and str(child_birth) < str(coparent_birth):
+                    raise ValueError(
+                        f"A {relative_data.child_type.lower()} child cannot be born ({child_birth}) "
+                        f"before their co-parent ({coparent_birth}). "
+                        f"Use 'Adopted' or 'Foster' if this is an adoptive relationship."
+                    )
+
     # Add the child to the resolved family
     crud.create_family_child_link(
         db=db,

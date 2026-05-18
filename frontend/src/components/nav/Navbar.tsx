@@ -28,6 +28,12 @@ type Props = {
     onTreeClick: () => void
 }
 
+const MAX_LABEL = 15
+
+function truncate(name: string): string {
+    return name.length > MAX_LABEL ? name.slice(0, MAX_LABEL - 1) + '…' : name
+}
+
 export default function Navbar({
     treeLogo,
     workspaces,
@@ -133,6 +139,7 @@ export default function Navbar({
                             fontFamily: 'Georgia, serif',
                             cursor: 'pointer',
                             outline: 'none',
+                            maxWidth: 200,
                         }}
                         disabled={isLoading || workspaces.length === 0}
                     >
@@ -142,14 +149,15 @@ export default function Navbar({
                             </option>
                         ) : (
                             workspaces.map(ws => (
-                                <optgroup key={ws.id} label={ws.name}>
+                                <optgroup key={ws.id} label={truncate(ws.name)} title={ws.name}>
                                     {ws.branches.map(b => (
                                         <option
                                             key={b.id}
                                             value={b.id}
+                                            title={b.name}
                                             style={{ background: C.navBg, color: C.navActive }}
                                         >
-                                            {b.name}
+                                            {truncate(b.name)}
                                         </option>
                                     ))}
                                 </optgroup>
