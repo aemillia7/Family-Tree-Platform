@@ -416,3 +416,35 @@ export async function fetchAdminLogs(token: string): Promise<{ lines: string[] }
     if (!res.ok) throw new Error('Failed to fetch logs')
     return res.json()
 }
+
+// ── Linkage API functions ────────────────────────────────────────────
+
+export interface MatchResult {
+    matched_entity_id: string;
+    first_name: string;
+    last_name: string;
+    confidence_score: number;
+    match_reasons: string[];
+}
+
+export interface MatchResponse {
+    matches: MatchResult[];
+}
+
+export async function discoverRelatives(branchId: string, token: string): Promise<MatchResponse> {
+    const res = await fetch(`${BASE_URL}/api/linkage/discover`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ source_branch_id: branchId })
+    })
+
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to discover relatives')
+    }
+
+    return res.json()
+}
