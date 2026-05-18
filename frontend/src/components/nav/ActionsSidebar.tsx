@@ -11,13 +11,15 @@ type ActionsSidebarProps = {
     onDeleteTree: () => void
     onDeleteBranch: () => void
     onClearBranch: () => void
-    deleteBranchDisabled?: boolean
-    deleteTreeDisabled?: boolean
-    clearBranchDisabled?: boolean
+    onDiscover: () => void
     createBranchDisabled?: boolean
     inviteDisabled?: boolean
     mergeDisabled?: boolean
     undoDisabled?: boolean
+    deleteBranchDisabled?: boolean
+    deleteTreeDisabled?: boolean
+    clearBranchDisabled?: boolean
+    isDiscoverDisabled?: boolean
 }
 
 export default function ActionsSidebar({
@@ -31,13 +33,15 @@ export default function ActionsSidebar({
     onDeleteTree,
     onDeleteBranch,
     onClearBranch,
-    deleteBranchDisabled = false,
-    deleteTreeDisabled = false,
-    clearBranchDisabled = false,
+    onDiscover,
     createBranchDisabled = false,
     inviteDisabled = false,
     mergeDisabled = false,
     undoDisabled = false,
+    deleteBranchDisabled = false,
+    deleteTreeDisabled = false,
+    clearBranchDisabled = false,
+    isDiscoverDisabled = false,
 }: ActionsSidebarProps) {
 
     const actionButtonStyle = {
@@ -62,18 +66,18 @@ export default function ActionsSidebar({
     return (
         <div
             style={{
-        position: 'fixed',
-        top: 64,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        display: 'flex',
-        justifyContent: 'flex-start',
-        zIndex: 999,
-        pointerEvents: open ? 'auto' : 'none',
-        background: open ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0)',
-        transition: 'background 0.22s ease',
-    }}
+                position: 'fixed',
+                top: 64,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                display: 'flex',
+                justifyContent: 'flex-start',
+                zIndex: 999,
+                pointerEvents: open ? 'auto' : 'none',
+                background: open ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0)',
+                transition: 'background 0.22s ease',
+            }}
             onClick={onClose}
         >
             <aside
@@ -173,13 +177,17 @@ export default function ActionsSidebar({
                             label: 'Merge',
                             value: 'Merge changes between branches',
                         },
-                         {
+                        {
                             label: 'Invite User',
                             value: 'Invite another user to this workspace',
                         },
                         {
                             label: 'Undo',
                             value: 'Revert the latest available action',
+                        },
+                        {
+                            label: 'Discover Relatives',
+                            value: 'Find potential matches in other trees',
                         },
                         {
                             label: 'Clear Branch',
@@ -234,14 +242,13 @@ export default function ActionsSidebar({
                         gap: 8,
                     }}
                 >
-
                     <button
                         onClick={() => {
-                        onCreateTree()
-                        onClose()
-                    }}
-                    style={actionButtonStyle}
-                >
+                            onCreateTree()
+                            onClose()
+                        }}
+                        style={actionButtonStyle}
+                    >
                         + New Tree
                     </button>
 
@@ -299,6 +306,28 @@ export default function ActionsSidebar({
                         }}
                     >
                         ⟲ Undo
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            onDiscover()
+                            onClose()
+                        }}
+                        disabled={isDiscoverDisabled}
+                        style={{
+                            ...actionButtonStyle,
+                            ...(isDiscoverDisabled ? disabledStyle : {}),
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                        }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+                            stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                            <circle cx="5.5" cy="5.5" r="4" />
+                            <line x1="9" y1="9" x2="13" y2="13" />
+                        </svg>
+                        Discover Relatives
                     </button>
 
                     <button

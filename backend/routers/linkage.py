@@ -4,7 +4,7 @@ from uuid import UUID
 import logging
 
 from database import get_db
-from schema import MatchResponse, DiscoveryRequest # Wir nutzen ein sauberes Schema
+from schema import MatchResponse, DiscoveryRequest 
 from security import get_current_user
 from models import User
 from dependencies import verify_branch_permission
