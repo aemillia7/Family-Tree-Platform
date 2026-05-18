@@ -3,15 +3,18 @@ import {
     fetchWorkspaces,
     createTree,
     createBranch,
+    fetchMyRole,
 } from '../api'
 import type { WorkspaceRead } from '../api'
 
 type BranchType = 'empty' | 'copy'
+type UserRole = 'OWNER' | 'EDITOR' | 'VIEWER' | null
 
 export function useWorkspace(authToken: string | null) {
     const [workspaces, setWorkspaces] = useState<WorkspaceRead[]>([])
     const [activeBranchId, setActiveBranchId] = useState<string | null>(null)
     const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(true)
+    const [userRole, setUserRole] = useState<UserRole>(null)
 
     const reloadWorkspaces = async (preferredBranchId?: string | null) => {
     if (!authToken) return
@@ -37,6 +40,7 @@ export function useWorkspace(authToken: string | null) {
             setWorkspaces([])
             setActiveBranchId(null)
             setIsWorkspaceLoading(false)
+            setUserRole(null)
             return
         }
 
@@ -52,6 +56,22 @@ export function useWorkspace(authToken: string | null) {
 
         loadWorkspaces()
     }, [authToken])
+
+    // ── Fetch role whenever the active branch changes ──────────────
+    useEffect(() => {
+        if (!authToken || !activeBranchId || workspaces.length === 0) {
+            setUserRole(null)
+            return
+        }
+        const activeTree = workspaces.find(ws =>
+            ws.branches.some(b => b.id === activeBranchId)
+        )
+        if (!activeTree) { setUserRole(null); return }
+
+        fetchMyRole(activeTree.id, authToken)
+            .then(role => setUserRole(role))
+            .catch(() => setUserRole(null))
+    }, [activeBranchId, authToken, workspaces])
 
     const createTreeWorkspace = async (treeName: string) => {
         if (!authToken || !treeName.trim()) return
@@ -107,6 +127,7 @@ export function useWorkspace(authToken: string | null) {
         activeBranchId,
         setActiveBranchId,
         isWorkspaceLoading,
+        userRole,
         createTreeWorkspace,
         createBranchWorkspace,
         reloadWorkspaces,

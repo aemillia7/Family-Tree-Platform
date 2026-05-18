@@ -28,6 +28,12 @@ function buildSummary(diffs: DiffItem[]): string {
     return parts.join(', ') + '.'
 }
 
+const MAX_BRANCH_LABEL = 28
+
+function truncate(name: string): string {
+    return name.length > MAX_BRANCH_LABEL ? name.slice(0, MAX_BRANCH_LABEL - 1) + '…' : name
+}
+
 const primaryBtn: React.CSSProperties = {
     padding: '9px 18px', borderRadius: 6,
     background: `linear-gradient(180deg, #c9a84c 0%, #9a7030 100%)`,
@@ -89,19 +95,19 @@ export default function MergeModal({
                     borderBottom: `1px solid rgba(255,255,255,0.08)`,
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 }}>
-                    <div>
+                    <div style={{ minWidth: 0, flex: 1, marginRight: 12 }}>
                         <div style={{ fontSize: 17, fontWeight: 700, color: C.navActive, fontFamily: 'Georgia, serif' }}>
                             Merge Branch
                         </div>
                         {sourceBranch && (
-                            <div style={{ fontSize: 12, color: C.navMuted, marginTop: 2 }}>
-                                merging <strong style={{ color: C.gold }}>{sourceBranch.name}</strong> into…
+                            <div style={{ fontSize: 12, color: C.navMuted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                merging <strong style={{ color: C.gold }} title={sourceBranch.name}>{truncate(sourceBranch.name)}</strong> into…
                             </div>
                         )}
                     </div>
                     <button onClick={handleClose} style={{
                         background: 'none', border: 'none', color: C.navMuted,
-                        fontSize: 20, cursor: 'pointer', lineHeight: 1, padding: 4,
+                        fontSize: 20, cursor: 'pointer', lineHeight: 1, padding: 4, flexShrink: 0,
                     }}>✕</button>
                 </div>
 
@@ -137,8 +143,8 @@ export default function MergeModal({
                                     }}
                                 >
                                     {otherBranches.map(b => (
-                                        <option key={b.id} value={b.id} style={{ background: '#122012' }}>
-                                            {b.name}
+                                        <option key={b.id} value={b.id} title={b.name} style={{ background: '#122012' }}>
+                                            {truncate(b.name)}
                                         </option>
                                     ))}
                                 </select>

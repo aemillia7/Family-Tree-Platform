@@ -2,6 +2,7 @@ import { C } from '../../constants/theme'
 
 type Props = {
     treeName: string
+    error?: string
     onTreeNameChange: (value: string) => void
     onCreate: () => void
     onClose: () => void
@@ -9,6 +10,7 @@ type Props = {
 
 export default function CreateTreeModal({
     treeName,
+    error,
     onTreeNameChange,
     onCreate,
     onClose,
@@ -33,11 +35,23 @@ export default function CreateTreeModal({
                     style={{
                         padding: 8,
                         borderRadius: 4,
-                        border: '1px solid #4a634a',
+                        border: error
+                            ? '1px solid #ff6b6b'
+                            : '1px solid #4a634a',
                         background: '#122012',
                         color: '#fff',
                     }}
                 />
+
+                {error && (
+                    <span style={{
+                        color: '#ff6b6b',
+                        fontSize: 12,
+                        marginTop: -10,
+                    }}>
+                        {error}
+                    </span>
+                )}
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                     <button

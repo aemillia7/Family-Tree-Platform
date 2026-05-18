@@ -164,7 +164,10 @@ export async function createPerson(
         },
         body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error('Failed to create person')
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to create person')
+    }
     return res.json()
 }
 
@@ -181,7 +184,10 @@ export async function updatePerson(
         },
         body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error('Failed to update person')
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to update person')
+    }
     return res.json()
 }
 
@@ -195,7 +201,10 @@ export async function anonymisePerson(
             'Authorization': `Bearer ${token}`,
         },
     })
-    if (!res.ok) throw new Error('Failed to anonymise person')
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to anonymise person')
+    }
 }
 
 export async function deletePerson(
@@ -208,7 +217,10 @@ export async function deletePerson(
             'Authorization': `Bearer ${token}`,
         },
     })
-    if (!res.ok) throw new Error('Failed to delete person')
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to delete person')
+    }
 }
 
 export async function createTree(
@@ -223,7 +235,10 @@ export async function createTree(
         },
         body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error('Failed to create tree')
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to create tree')
+    }
     return res.json()
 }
 
@@ -240,7 +255,10 @@ export async function createBranch(
         },
         body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error('Failed to create branch')
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to create branch')
+    }
     return res.json()
 }
 
@@ -341,7 +359,10 @@ export async function fetchMergeDiff(
             },
         }
     )
-    if (!res.ok) throw new Error('Failed to fetch merge diff')
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to fetch merge diff')
+    }
     return res.json()
 }
 
@@ -411,6 +432,33 @@ export async function changePassword(
     if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.detail ?? 'Failed to change password')
+    }
+}
+
+export async function fetchMyRole(
+    treeId: string,
+    token: string
+): Promise<'OWNER' | 'EDITOR' | 'VIEWER'> {
+    const res = await fetch(`${BASE_URL}/api/trees/${treeId}/permissions/me`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+    })
+    if (!res.ok) throw new Error('Failed to fetch role')
+    const data = await res.json()
+    return data.role
+}
+
+export async function revokeUserFromTree(
+    treeId: string,
+    email: string,
+    token: string
+): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/trees/${treeId}/permissions/${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+    })
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.detail ?? 'Failed to revoke user access')
     }
 }
 
