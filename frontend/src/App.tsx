@@ -345,6 +345,11 @@ export default function App() {
                     }
                 }}
                 onRelationshipClick={handleRelationshipClick}
+
+                onEditRelationship={(edge) => {
+                    setSelectedEdge(edge)
+                    setShowEditRel(true)
+                }}
                 onAddMember={() => setShowAdd(true)}
                 onEditPerson={() => setShowEdit(true)}
                 onDeletePerson={handleDeletePerson}
