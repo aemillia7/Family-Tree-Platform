@@ -883,7 +883,7 @@ export function PersonSidebar({ node, edges, nodes, onClose, onAddMember, onEdit
 
     return (
         <div style={{
-            width: 390, background: C.sidebarBg, flexShrink: 0,
+            width: 370, background: C.sidebarBg, flexShrink: 0,
             display: 'flex', flexDirection: 'column',
             borderLeft: `2px solid ${C.sidebarBorder}`,
             boxShadow: '-4px 0 20px rgba(0,0,0,0.10)',
