@@ -284,7 +284,10 @@ class RecordLinkageService:
                     "first_name": rec_b.get('first_name', ''),
                     "last_name": rec_b.get('last_name', ''),
                     "confidence_score": min(float(final_score), 1.0),
-                    "match_reasons": match_reasons
+                    "match_reasons": match_reasons,
+                    "source_first_name": rec_a.get('first_name', ''),
+                    "source_last_name": rec_a.get('last_name', ''),
+                    "target_branch_id": rec_b['branch_id']
                 })
 
         return results

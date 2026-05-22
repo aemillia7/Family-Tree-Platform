@@ -240,26 +240,22 @@ class MatchRequest(BaseModel):
     # Optional: If the user wants to search a specific tree, otherwise we search all.
     target_branch_id: UUID = None 
 
-class MatchResult(BaseModel):
+class TreeMatchResult(BaseModel):
     """The individual suggested match returned to the frontend."""
-    matched_entity_id: UUID
-    first_name: str
-    last_name: str
-    confidence_score: float
-    match_reasons: List[str] # e.g., ["Name Match", "Spouse Match"]
+    target_owner_email: str
+    matched_source_names: List[str]
 
 class MatchResponse(BaseModel):
     """The full list of suggestions."""
-    matches: List[MatchResult]
+    matches: List[TreeMatchResult]
 
 class FullBranchMatchRequest(BaseModel):
     """Request to match all active people in one branch against another."""
     source_branch_id: UUID
-    target_branch_id: UUID
 
 class BulkMatchResponse(BaseModel):
     """List of all discovered links between the two branches."""
-    matches: List[MatchResult]
+    matches: List[TreeMatchResult]
 
 class DiscoveryRequest(BaseModel):
     source_branch_id: UUID

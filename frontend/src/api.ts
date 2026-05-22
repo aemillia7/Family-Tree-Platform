@@ -511,16 +511,13 @@ export async function fetchAdminLogs(token: string): Promise<{ lines: string[] }
 
 // ── Linkage API functions ────────────────────────────────────────────
 
-export interface MatchResult {
-    matched_entity_id: string;
-    first_name: string;
-    last_name: string;
-    confidence_score: number;
-    match_reasons: string[];
+export interface TreeMatchResult {
+    target_owner_email: string;
+    matched_source_names: string[];
 }
 
 export interface MatchResponse {
-    matches: MatchResult[];
+    matches: TreeMatchResult[];
 }
 
 export async function discoverRelatives(branchId: string, token: string): Promise<MatchResponse> {

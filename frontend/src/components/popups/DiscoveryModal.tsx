@@ -1,9 +1,9 @@
 import React from 'react';
 import { C } from '../../constants/theme';
-import type { MatchResult } from '../../api';
+import type { TreeMatchResult } from '../../api';
 
 interface DiscoveryModalProps {
-    matches: MatchResult[];
+    matches: TreeMatchResult[];
     isLoading: boolean;
     error: string | null;
     onClose: () => void;
@@ -23,15 +23,15 @@ export const DiscoveryModal: React.FC<DiscoveryModalProps> = ({
     onClose,
     onRunDiscovery
 }) => {
-    // Utility function representing the score as a percentage color bracket
-    const getConfidenceColor = (score: number) => {
-        if (score >= 0.8) return '#2e7d32'; // High confidence: Green
-        if (score >= 0.5) return C.goldDark; // Medium confidence: Theme Gold
-        return '#d32f2f'; // Low confidence: Red
-    };
-
     return (
         <div style={styles.overlay}>
+            <style>
+                {`
+                    @keyframes spin { 
+                        100% { transform: rotate(360deg); } 
+                    }
+                `}
+            </style>
             <div style={styles.modalContainer}>
                 {/* Header section with closing ability */}
                 <div style={styles.header}>
@@ -72,33 +72,28 @@ export const DiscoveryModal: React.FC<DiscoveryModalProps> = ({
                                 <span style={styles.spinner}>&#8987;</span>
                             </div>
                         ) : matches && matches.length > 0 ? (
-                            // Display the populated list of linkage matches
+                            // Display grouped matches by target tree owner
                             <ul style={styles.matchList}>
-                                {matches.map(match => (
-                                    <li key={match.matched_entity_id} style={styles.matchItem}>
+                                {matches.map((match, idx) => (
+                                    <li key={idx} style={styles.matchCard}>
                                         <div style={styles.matchDetails}>
                                             <strong style={styles.matchName}>
-                                                {match.first_name} {match.last_name}
+                                                We found overlaps with another family tree!
                                             </strong>
-                                            
-                                            {/* Iterate through reason lists (e.g. "Name Match") */}
-                                            <div style={styles.reasons}>
-                                                {match.match_reasons.map((reason, idx) => (
-                                                    <span key={idx} style={styles.reasonBadge}>
-                                                        {reason}
-                                                    </span>
-                                                ))}
+                                            <p style={{ margin: '8px 0', fontSize: '14px', color: C.sidebarMuted }}>
+                                                Overlapping relatives: {match.matched_source_names.join(', ')}
+                                            </p>
+                                            <div style={styles.emailRow}>
+                                                <span style={styles.reasonBadge}>
+                                                    Target User Email: {match.target_owner_email}
+                                                </span>
+                                                <button 
+                                                    style={styles.contactButton}
+                                                    onClick={() => alert("Feature to be implemented")}
+                                                >
+                                                    Contact user from other tree
+                                                </button>
                                             </div>
-                                        </div>
-                                        
-                                        {/* Highlight confidence dynamically */}
-                                        <div 
-                                            style={{
-                                                ...styles.confidenceBadge, 
-                                                backgroundColor: getConfidenceColor(match.confidence_score)
-                                            }}
-                                        >
-                                            {Math.round(match.confidence_score * 100)}% Match
                                         </div>
                                     </li>
                                 ))}
@@ -217,6 +212,8 @@ const styles = {
     spinner: {
         fontSize: '40px',
         marginTop: '16px',
+        display: 'inline-block',
+        animation: 'spin 2s linear infinite',
     },
     matchList: {
         listStyle: 'none',
@@ -226,10 +223,10 @@ const styles = {
         flexDirection: 'column' as const,
         gap: '16px',
     },
-    matchItem: {
+    matchCard: {
         display: 'flex',
+        flexDirection: 'column' as const,
         justifyContent: 'space-between',
-        alignItems: 'center',
         padding: '16px',
         backgroundColor: '#ffffff',
         border: `1px solid ${C.sidebarBorder}`,
@@ -240,31 +237,41 @@ const styles = {
         display: 'flex',
         flexDirection: 'column' as const,
         gap: '10px',
+        width: '100%',
     },
     matchName: {
         fontSize: '18px',
         color: C.text,
     },
-    reasons: {
+    emailRow: {
         display: 'flex',
-        gap: '8px',
-        flexWrap: 'wrap' as const,
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: '12px',
+        backgroundColor: '#f9f9f9',
+        borderRadius: '6px',
+        border: `1px solid ${C.sidebarBorder}`,
+        marginTop: '12px',
     },
     reasonBadge: {
-        fontSize: '12px',
-        padding: '4px 10px',
-        backgroundColor: '#f5ead0', // Using C.navActive essentially
+        fontSize: '14px',
+        padding: '6px 12px',
+        backgroundColor: '#f5ead0',
         color: C.sidebarMuted,
         borderRadius: '16px',
         border: `1px solid ${C.sidebarBorder}`,
     },
-    confidenceBadge: {
-        color: '#ffffff',
-        padding: '6px 14px',
-        borderRadius: '20px',
-        fontSize: '15px',
+    contactButton: {
+        backgroundColor: C.navActive,
+        color: C.text,
+        border: `1px solid ${C.sidebarBorder}`,
+        padding: '10px 20px',
+        borderRadius: '6px',
+        fontSize: '14px',
         fontWeight: 'bold',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
+        cursor: 'pointer',
+        transition: 'background-color 0.2s',
+        boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
     },
     emptyState: {
         flex: 1,

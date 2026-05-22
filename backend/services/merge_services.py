@@ -50,11 +50,35 @@ def calculate_person_diff(db: Session, source_branch_id: str, target_branch_id: 
                 
             elif source_p.is_active and target_p.is_active:
                 # Both active, check for data updates
-                if _has_data_changed(source_p, target_p):
-                    changes_dict = _extract_changed_fields(source_p, target_p)
+                data_changed = _has_data_changed(source_p, target_p)
+                edges_changed = _have_edges_changed(db, entity_id, source_branch_id, target_branch_id)
+                
+                if data_changed or edges_changed:
+                    changes_dict = {}
+                    if data_changed:
+                        changes_dict.update(_extract_changed_fields(source_p, target_p))
+                    if edges_changed:
+                        changes_dict["topology"] = "Relationships updated"
+                        
                     diffs.append(DiffItem(entity_id=entity_id, action='UPDATE', changes=changes_dict))
 
     return diffs
+
+def _have_edges_changed(db: Session, entity_id: str, source_branch_id: str, target_branch_id: str) -> bool:
+    """Evaluates if the structural edges (families or child links) differ between source and target."""
+    source_families = {str(f.entity_id) for f in crud.get_active_families_by_person_and_branch(db, entity_id, source_branch_id)}
+    target_families = {str(f.entity_id) for f in crud.get_active_families_by_person_and_branch(db, entity_id, target_branch_id)}
+    
+    if source_families != target_families:
+        return True
+        
+    source_links = {str(cl.entity_id) for cl in crud.get_active_child_links_by_person_and_branch(db, entity_id, source_branch_id)}
+    target_links = {str(cl.entity_id) for cl in crud.get_active_child_links_by_person_and_branch(db, entity_id, target_branch_id)}
+    
+    if source_links != target_links:
+        return True
+        
+    return False
 
 def _has_data_changed(source_p: Person, target_p: Person) -> bool:
     """Evaluates if the core attributes or json_data differ between two person records."""
