@@ -1,8 +1,8 @@
 // API Client Component
 // All HTTP communication with the backend lives here.
 
-//const BASE_URL = 'http://193.219.42.55:8000'
-const BASE_URL = 'http://localhost:8000'
+const BASE_URL = 'http://193.219.42.55:8000'
+//const BASE_URL = 'http://localhost:8000'
 
 export interface NetworkNode {
     id: string
