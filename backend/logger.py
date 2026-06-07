@@ -19,7 +19,7 @@ class SensitiveDataFilter(logging.Filter):
         return True
 
 def setup_logging():
-    log_directory = "logs"
+    log_directory = "/tmp/logs"
     if not os.path.exists(log_directory):
         os.makedirs(log_directory)
 

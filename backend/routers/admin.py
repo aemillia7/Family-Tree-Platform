@@ -71,7 +71,7 @@ def get_logs(current_user: User = Depends(require_admin)):
     Returns the last 200 non-DEBUG lines of the backend log file.
     Admin only.
     """
-    log_path = "logs/app.log"
+    log_path = "/tmp/logs/app.log"
     if not os.path.exists(log_path):
         return {"lines": []}
     with open(log_path, "r", encoding="utf-8") as f:
